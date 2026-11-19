@@ -1,0 +1,82 @@
+name: Inspect S1ndrom Aim menu integration
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "overlay/ddnet-aim/**"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-menu:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout S1ndrom overlay
+        uses: actions/checkout@v5
+
+      - name: Checkout DDNet base
+        uses: actions/checkout@v5
+        with:
+          repository: ddnet/ddnet
+          ref: 64eab7b4184873933d8e9e0e460a85b03d41e261
+          path: ddnet-source
+          submodules: false
+
+      - name: Reconstruct and verify S1ndrom patch
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem -Path "patch" -Filter "*.part*" -File | Sort-Object Name
+          if ($parts.Count -ne 3) { throw "Expected three patch payload parts; found $($parts.Count)." }
+          $b64 = (($parts | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "")
+          $b64 = $b64 -replace "\\s", ""
+          $expectedHash = "0178d1aafc1d5edbc5306c42a63accfa22014bc12d25080ab889e483e60f6161"
+          $fixed = $false
+          if ($b64.Length -eq 11520) {
+            $candidateIndexes = @(-1)
+          } elseif ($b64.Length -eq 11521) {
+            $candidateIndexes = 0..($b64.Length - 1)
+          } else {
+            throw "Unexpected patch payload length: $($b64.Length)."
+          }
+          foreach ($index in $candidateIndexes) {
+            $candidate = if ($index -ge 0) { $b64.Remove($index, 1) } else { $b64 }
+            try {
+              $compressed = [Convert]::FromBase64String($candidate)
+              if ($compressed.Length -ne 8640) { continue }
+              $inputStream = [IO.MemoryStream]::new($compressed)
+              $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+              $outputStream = [IO.MemoryStream]::new()
+              $gzip.CopyTo($outputStream)
+              $gzip.Dispose()
+              $inputStream.Dispose()
+              $patchBytes = $outputStream.ToArray()
+              $outputStream.Dispose()
+              $sha = [Security.Cryptography.SHA256]::Create()
+              $hash = [BitConverter]::ToString($sha.ComputeHash($patchBytes)).Replace("-", "").ToLowerInvariant()
+              $sha.Dispose()
+              if ($hash -eq $expectedHash) {
+                [IO.File]::WriteAllBytes("S1ndrom.patch", $patchBytes)
+                $fixed = $true
+                break
+              }
+            } catch {
+              continue
+            }
+          }
+          if (-not $fixed) { throw "Could not reconstruct verified S1ndrom patch." }
+          Write-Host "Verified S1ndrom patch SHA-256: $expectedHash"
+
+      - name: Apply S1ndrom patch
+        shell: bash
+        run: |
+          cd ddnet-source
+          patch --batch --forward -p2 < ../S1ndrom.patch
+
+      - name: Run menu integration and print C++ source context
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/ddnet-aim/apply-menu.ps1"
