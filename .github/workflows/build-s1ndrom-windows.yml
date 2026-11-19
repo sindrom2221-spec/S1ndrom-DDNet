@@ -90,6 +90,17 @@ jobs:
           cd ddnet-source
           patch --batch --forward -p2 < ../S1ndrom.patch
 
+      - name: Fix standard max calls for MSVC
+        shell: pwsh
+        run: |
+          $path = "ddnet-source/src/game/client/components/controls.cpp"
+          $source = [IO.File]::ReadAllText($path)
+          $count = [regex]::Matches($source, "maximum\\(").Count
+          if ($count -ne 3) { throw "Expected exactly 3 S1ndrom maximum() calls in controls.cpp, found $count." }
+          $source = $source.Replace("maximum(", "std::max(")
+          [IO.File]::WriteAllText($path, $source, [Text.UTF8Encoding]::new($false))
+          Write-Host "Normalized $count max helper calls for the upstream C++ API."
+          
       - name: Set up Rust MSVC toolchain
         shell: pwsh
         run: |
