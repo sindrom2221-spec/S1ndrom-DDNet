@@ -39,6 +39,12 @@ $menu = [regex]::Replace($menu, $fallbackPattern, {
 }, 1)
 Write-Utf8 $MenusCpp $menu
 
+Write-Host "---- menus_settings.cpp lines 45-75 after DDNet Aim insertion ----"
+$debugLines = [IO.File]::ReadAllLines($MenusCpp)
+for ($line = 45; $line -lt [Math]::Min(75, $debugLines.Length); $line++) {
+    Write-Host ("{0}: {1}" -f ($line + 1), $debugLines[$line])
+}
+
 # Declare the panel renderer and the new settings page.
 $menusHeader = Read-Utf8 $MenusHPath
 $declPattern = '(?m)^([ \t]*)void RenderSettingsS1ndrom\(CUIRect MainView\);[ \t]*$'
