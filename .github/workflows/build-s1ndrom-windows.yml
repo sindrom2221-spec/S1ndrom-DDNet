@@ -95,7 +95,7 @@ jobs:
         run: |
           $path = "ddnet-source/src/game/client/components/controls.cpp"
           $source = [IO.File]::ReadAllText($path)
-          $count = [regex]::Matches($source, "maximum\\(").Count
+          $count = [regex]::Matches($source, [regex]::Escape("maximum(")).Count
           if ($count -ne 3) { throw "Expected exactly 3 S1ndrom maximum() calls in controls.cpp, found $count." }
           $source = $source.Replace("maximum(", "std::max(")
           [IO.File]::WriteAllText($path, $source, [Text.UTF8Encoding]::new($false))
