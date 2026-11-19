@@ -6,6 +6,7 @@ on:
     branches: ["main"]
     paths:
       - "overlay/ddnet-aim/**"
+      - ".github/workflows/inspect-aim-menu.yml"
 
 permissions:
   contents: read
