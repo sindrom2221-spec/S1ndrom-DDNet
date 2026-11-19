@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "patch/**"
+      - "overlay/**"
       - ".github/workflows/build-s1ndrom-windows.yml"
       - "README.md"
   workflow_dispatch:
@@ -89,6 +90,11 @@ jobs:
         run: |
           cd ddnet-source
           patch --batch --forward -p2 < ../S1ndrom.patch
+
+      - name: Merge DDNet Aim local practice settings panel
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/ddnet-aim/apply-menu.ps1"
 
       - name: Fix standard max calls for MSVC
         shell: pwsh
