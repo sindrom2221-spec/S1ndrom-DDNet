@@ -52,7 +52,7 @@ $menusHeader = [regex]::Replace($menusHeader, $declPattern, {
 }, 1)
 
 $enumPattern = '(?m)^([ \t]*)SETTINGS_S1NDROM,[ \t]*$'
-if ($regex]::Matches($menusHeader, $enumPattern).Count -ne 1) {
+if ([regex]::Matches($menusHeader, $enumPattern).Count -ne 1) {
     throw "Could not find unique SETTINGS_S1NDROM enum entry in menus.h."
 }
 $menusHeader = [regex]::Replace($menusHeader, $enumPattern, {
