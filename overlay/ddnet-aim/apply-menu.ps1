@@ -24,7 +24,7 @@ if ($tabMatches.Count -ne 1) {
 $menu = [regex]::Replace($menu, $tabPattern, {
     param($m)
     $indent = $m.Groups[1].Value
-    return $indent + 'Localize("S1ndrom"),' + $NL + $indent + 'Localize("DDNet Aim")'
+    return $indent + 'Localize("S1ndrom"),' + $NL + $indent + 'Localize("DDNet Aim"),'
 }, 1)
 
 $fallbackPattern = '(?s)(else\s*\{\s*dbg_assert_failed\("ui_settings_page invalid"\);\s*\})'
