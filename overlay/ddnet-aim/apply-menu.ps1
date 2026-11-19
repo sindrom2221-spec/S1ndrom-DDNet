@@ -107,6 +107,14 @@ $config = [regex]::Replace($config, $pagePattern, {
 }, 1)
 Write-Utf8 $ConfigH $config
 
+# Copy the imported renderer source into DDNet's client components.
+$AimSource = Join-Path $env:GITHUB_WORKSPACE "overlay/ddnet-aim/menus_settings_aim.cpp"
+$AimDestination = Join-Path $Components "menus_settings_aim.cpp"
+if (-not (Test-Path $AimSource)) {
+    throw "Imported menus_settings_aim.cpp is missing from overlay."
+}
+Copy-Item $AimSource $AimDestination -Force
+
 # DDNet keeps an explicit source list in CMakeLists.txt.
 # Register this translation unit so the linker can resolve RenderSettingsAim.
 $CMakePath = Join-Path $Root "CMakeLists.txt"
