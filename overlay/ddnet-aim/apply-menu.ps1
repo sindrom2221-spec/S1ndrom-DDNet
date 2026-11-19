@@ -107,32 +107,21 @@ $config = [regex]::Replace($config, $pagePattern, {
 }, 1)
 Write-Utf8 $ConfigH $config
 
-# CMake uses a recursive source glob, so the copied .cpp is included automatically.
-$source = Join-Path $env:GITHUB_WORKSPACE "overlay/ddnet-aim/menus_settings_aim.cpp"
-if (-not (Test-Path $source)) {
-    throw "Imported menus_settings_aim.cpp is missing from overlay."
-}
-Copy-Item $source (Join-Path $Components "menus_settings_aim.cpp") -Force
-
-# DDNet keeps an explicit, alphabetically sorted source manifest in CMakeLists.txt.
-# Add the new translation unit there so the linker can resolve RenderSettingsAim.
+# DDNet keeps an explicit source list in CMakeLists.txt.
+# Register this translation unit so the linker can resolve RenderSettingsAim.
 $CMakePath = Join-Path $Root "CMakeLists.txt"
 $cmake = Read-Utf8 $CMakePath
-$cmakeAnchor = '    components/menus_settings.cpp'
-if ([regex]::Matches($cmake, '(?m)^' + [regex]::Escape($cmakeAnchor) + '\s*
-Write-Host "Merged DDNet Aim's legacy practice-settings panel into S1ndrom."
-Write-Host "Added tab SETTINGS_AIM, renderer declaration, nine saved UI settings and source file."
-Write-Host "Note: the imported DDNet Aim panel is visual/configuration-only; it does not implement automated aiming."
-).Count -ne 1) {
-    throw "Could not find the unique menus_settings.cpp entry in CMakeLists.txt."
+$cmakeAnchor = "    components/menus_settings.cpp"
+$cmakeCount = $cmake.Split(@($cmakeAnchor), [StringSplitOptions]::None).Length - 1
+if ($cmakeCount -ne 1) {
+    throw "Expected exactly one menus_settings.cpp entry in CMakeLists.txt, found $cmakeCount."
 }
-if ($cmake.Contains('components/menus_settings_aim.cpp')) {
+if ($cmake.Contains("components/menus_settings_aim.cpp")) {
     throw "menus_settings_aim.cpp is already listed in CMakeLists.txt."
 }
-$cmake = $cmake.Replace($cmakeAnchor, $cmakeAnchor + $NL + '    components/menus_settings_aim.cpp')
+$cmake = $cmake.Replace($cmakeAnchor, $cmakeAnchor + $NL + "    components/menus_settings_aim.cpp")
 Write-Utf8 $CMakePath $cmake
 
-
-Write-Host "Merged DDNet Aim's legacy practice-settings panel into S1ndrom."
-Write-Host "Added tab SETTINGS_AIM, renderer declaration, nine saved UI settings and source file."
-Write-Host "Note: the imported DDNet Aim panel is visual/configuration-only; it does not implement automated aiming."
+Write-Host "Merged DDNet Aim practice-settings panel into S1ndrom."
+Write-Host "Added settings page, renderer declaration, nine saved UI settings and CMake source registration."
+Write-Host "The imported panel is visual and configuration only; it does not automate input."
