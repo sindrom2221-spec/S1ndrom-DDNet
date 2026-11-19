@@ -27,16 +27,15 @@ $menu = [regex]::Replace($menu, $tabPattern, {
     return $indent + 'Localize("S1ndrom"),' + $NL + $indent + 'Localize("DDNet Aim")'
 }, 1)
 
-$routePattern = '(?s)(else\s+if\s*\(\s*g_Config\.m_UiSettingsPage\s*==\s*SETTINGS_S1NDROM\s*\)\s*\{\s*RenderSettingsS1ndrom\s*\(\s*MainView\s*\)\s*;\s*\})'
-$routeMatches = [regex]::Matches($menu, $routePattern)
-if ($routeMatches.Count -ne 1) {
-    throw "Expected exactly one S1ndrom settings route in menus_settings.cpp, found $($routeMatches.Count)."
+$fallbackPattern = '(?s)(else\s*\{\s*dbg_assert_failed\("ui_settings_page invalid"\);\s*\})'
+$fallbackMatches = [regex]::Matches($menu, $fallbackPattern)
+if ($fallbackMatches.Count -ne 1) {
+    throw "Expected one final invalid-page fallback in menus_settings.cpp, found $($fallbackMatches.Count)."
 }
-$menu = [regex]::Replace($menu, $routePattern, {
+$menu = [regex]::Replace($menu, $fallbackPattern, {
     param($m)
-    $block = $m.Groups[1].Value
-    $addition = 'else if(g_Config.m_UiSettingsPage == SETTINGS_AIM)' + $NL + '{' + $NL + '    RenderSettingsAim(MainView);' + $NL + '}'
-    return $block + $NL + $addition
+    $addition = 'else if(g_Config.m_UiSettingsPage == SETTINGS_AIM)' + $NL + '{' + $NL + '    RenderSettingsAim(MainView);' + $NL + '}' + $NL
+    return $addition + $m.Groups[1].Value
 }, 1)
 Write-Utf8 $MenusCpp $menu
 
