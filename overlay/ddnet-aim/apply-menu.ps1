@@ -112,9 +112,9 @@ Write-Utf8 $ConfigH $config
 $CMakePath = Join-Path $Root "CMakeLists.txt"
 $cmake = Read-Utf8 $CMakePath
 $cmakeAnchor = "    components/menus_settings.cpp"
-$cmakeCount = $cmake.Split(@($cmakeAnchor), [StringSplitOptions]::None).Length - 1
-if ($cmakeCount -ne 1) {
-    throw "Expected exactly one menus_settings.cpp entry in CMakeLists.txt, found $cmakeCount."
+$cmakeFirst = $cmake.IndexOf($cmakeAnchor)
+if ($cmakeFirst -lt 0 -or $cmake.IndexOf($cmakeAnchor, $cmakeFirst + $cmakeAnchor.Length) -ge 0) {
+    throw "Expected exactly one menus_settings.cpp entry in CMakeLists.txt."
 }
 if ($cmake.Contains("components/menus_settings_aim.cpp")) {
     throw "menus_settings_aim.cpp is already listed in CMakeLists.txt."
