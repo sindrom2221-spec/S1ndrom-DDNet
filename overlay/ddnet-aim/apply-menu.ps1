@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $Root = Join-Path $env:GITHUB_WORKSPACE "ddnet-source"
 $Components = Join-Path $Root "src/game/client/components"
 $MenusCpp = Join-Path $Components "menus_settings.cpp"
-$MenusH = Join-Path $Components "menus.h"
+$MenusHPath = Join-Path $Components "menus.h"
 $ConfigH = Join-Path $Root "src/engine/shared/config_variables.h"
 $NL = [Environment]::NewLine
 
@@ -40,27 +40,27 @@ $menu = [regex]::Replace($menu, $fallbackPattern, {
 Write-Utf8 $MenusCpp $menu
 
 # Declare the panel renderer and the new settings page.
-$menusH = Read-Utf8 $MenusH
+$menusHeader = Read-Utf8 $MenusHPath
 $declPattern = '(?m)^([ \t]*)void RenderSettingsS1ndrom\(CUIRect MainView\);[ \t]*$'
-if ([regex]::Matches($menusH, $declPattern).Count -ne 1) {
+if ([regex]::Matches($menusHeader, $declPattern).Count -ne 1) {
     throw "Could not find unique RenderSettingsS1ndrom declaration in menus.h."
 }
-$menusH = [regex]::Replace($menusH, $declPattern, {
+$menusHeader = [regex]::Replace($menusHeader, $declPattern, {
     param($m)
     $i = $m.Groups[1].Value
     return $m.Value + $NL + $i + "void RenderSettingsAim(CUIRect MainView);"
 }, 1)
 
 $enumPattern = '(?m)^([ \t]*)SETTINGS_S1NDROM,[ \t]*$'
-if ([regex]::Matches($menusH, $enumPattern).Count -ne 1) {
+if ($regex]::Matches($menusHeader, $enumPattern).Count -ne 1) {
     throw "Could not find unique SETTINGS_S1NDROM enum entry in menus.h."
 }
-$menusH = [regex]::Replace($menusH, $enumPattern, {
+$menusHeader = [regex]::Replace($menusHeader, $enumPattern, {
     param($m)
     $i = $m.Groups[1].Value
     return $m.Value + $NL + $i + "SETTINGS_AIM,"
 }, 1)
-Write-Utf8 $MenusH $menusH
+Write-Utf8 $MenusHPath $menusHeader
 
 # Add the saved settings used by the imported DDNet Aim UI.
 $config = Read-Utf8 $ConfigH
