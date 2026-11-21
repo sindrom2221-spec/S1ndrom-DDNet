@@ -32,7 +32,7 @@ if(-not $config.Contains("ClS1ndromDummyHammerInterval")) {
 
 # PixelWalk now emits a one-tick movement pulse for each key-down event.
 $controlsH = Read-Utf8 $ControlsH
-$pixelHeaderAnchor = ("{0}bool m_aS1ndromPixelWalkSuppress[NUM_DUMMIES]{};" -f [char]9)
+$pixelHeaderAnchor = ([string][char]9 + "bool m_aS1ndromPixelWalkSuppress[NUM_DUMMIES]{};")
 $pixelHeaderAddition = @'
 	int m_aS1ndromPixelWalkPulseTick[NUM_DUMMIES]{-1, -1};
 	int m_aS1ndromPixelWalkPulseDirection[NUM_DUMMIES]{};
@@ -47,7 +47,7 @@ if(-not $controlsH.Contains("m_aS1ndromPixelWalkPulseTick")) {
 $controls = Read-Utf8 $ControlsCpp
 
 # Clear step state on reset.
-$resetAnchor = ("{0}m_aS1ndromPixelWalkSuppress[Dummy] = false;" -f [char]9)
+$resetAnchor = ([string][char]9 + "m_aS1ndromPixelWalkSuppress[Dummy] = false;")
 $resetAddition = @'
 	m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
 	m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
