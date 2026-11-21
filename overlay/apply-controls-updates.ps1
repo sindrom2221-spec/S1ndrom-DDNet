@@ -47,7 +47,11 @@ if(-not $controlsHeaderText.Contains("m_aS1ndromPixelWalkPulseTick")) {
 $controls = Read-Utf8 $ControlsCpp
 
 # Clear step state on reset.
-$resetAnchor = ([string][char]9 + "m_aS1ndromPixelWalkSuppress[Dummy] = false;")
+$resetAnchor = @'
+	m_aS1ndromPixelWalkLastTick[Dummy] = -1;
+	m_aS1ndromPixelWalkLastDirection[Dummy] = 0;
+	m_aS1ndromPixelWalkSuppress[Dummy] = false;
+'@
 $resetAddition = @'
 	m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
 	m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
