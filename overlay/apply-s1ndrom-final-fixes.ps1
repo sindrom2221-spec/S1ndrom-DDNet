@@ -72,22 +72,7 @@ $controls = Replace-Once $controls "static CInputState s_State = {this, {&m_aInp
 $controls = Replace-Once $controls "static CInputState s_State = {this, {&m_aInputDirectionRight[0], &m_aInputDirectionRight[1]}, false};" "static CInputState s_State = {this, {&m_aInputDirectionRight[0], &m_aInputDirectionRight[1]}, false, 1};" "right movement callback"
 $inputOld = @'
 	const int Stroke = pResult->GetInteger(0);
-	const int Dummy = g_Config.m_ClDummy;
-	int *pVariable = pState->m_apVariables[Dummy];
-	CControls *pControls = pState->m_pControls;
-	if(g_Config.m_ClPixelWalk &&
-		(pVariable == &pControls->m_aInputDirectionLeft[Dummy] || pVariable == &pControls->m_aInputDirectionRight[Dummy]))
-	{
-		if(Stroke != 0)
-		{
-			pControls->m_aS1ndromPixelWalkQueuedDirection[Dummy] =
-				pVariable == &pControls->m_aInputDirectionLeft[Dummy] ? -1 : 1;
-			pControls->m_aS1ndromPixelWalkStepPending[Dummy] = true;
-		}
-		*pVariable = 0;
-		return;
-	}
-	*pVariable = Stroke;
+	*pState->m_apVariables[g_Config.m_ClDummy] = Stroke;
 
 	if(Stroke != 0 && pState->m_IsMouseAction && g_Config.m_ClSubTickAiming && pState->m_pControls->GameClient()->m_Binds.m_HandlingNewBind)
 '@
@@ -107,10 +92,9 @@ $inputNew = @'
 
 	if(Stroke != 0 && pState->m_IsMouseAction && g_Config.m_ClSubTickAiming && pState->m_pControls->GameClient()->m_Binds.m_HandlingNewBind)
 '@
-if($controls.Contains("pVariable == &pControls->m_aInputDirectionLeft")) {
-    $controls = Replace-Once $controls $inputOld $inputNew "PixelWalk key event handler"
-}
+$controls = Replace-Once $controls $inputOld $inputNew "PixelWalk key event handler"
 Write-Utf8 $ControlsCpp $controls
+
 
 # Avoid Freeze should give the stop/reverse path two simulation ticks to react,
 # while still waiting for the tee centre to reach the requested half-tile depth.
