@@ -96,6 +96,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/ddnet-aim/apply-menu.ps1"
 
+      - name: Apply requested S1ndrom controls improvements
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-controls-updates.ps1"
+
       - name: Fix standard max calls for MSVC
         shell: pwsh
         run: |
