@@ -42,15 +42,15 @@ jobs:
           if ($parts.Count -ne 3) { throw "Expected three patch payload parts; found $($parts.Count)." }
           $b64 = (($parts | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "")
           $b64 = $b64 -replace "\\s", ""
-          $expectedHash = "0178d1aafc1d5edbc5306c42a63accfa22014bc12d25080ab889e483e60f6161"
+          $expectedHash = "ebc7d39159f4bdf94a1a228ac5824146b07d5222ff6e5defad7b187e18d53889"
           $fixed = $false
 
           # The payload parts were transferred through a text-only API. If a single
           # extra character was introduced at a chunk boundary, identify and remove
           # it by validating the SHA-256 of the decompressed patch.
-          if ($b64.Length -eq 11520) {
+          if ($b64.Length -eq 14380) {
             $candidateIndexes = @(-1)
-          } elseif ($b64.Length -eq 11521) {
+          } elseif ($b64.Length -eq 14381) {
             $candidateIndexes = 0..($b64.Length - 1)
           } else {
             throw "Unexpected patch payload length: $($b64.Length)."
