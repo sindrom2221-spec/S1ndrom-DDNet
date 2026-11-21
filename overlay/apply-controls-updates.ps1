@@ -172,36 +172,18 @@ $controls = $controls.Remove($sampleStart, $sampleEnd - $sampleStart).Insert($sa
 $controls = Replace-Once $controls "if(CurrentHit >= 0)" "if(CurrentHit >= 0 && CurrentHit <= 1)" "Avoid Freeze braking horizon"
 
 # Remove the old held-key PixelWalk throttling; pulse generation now happens in SnapInput.
-$oldPixelWalk = @'
-	// PixelWalk: when a direction is held, keep the first movement tick and
-	// suppress the next one. The phase advances only when the game tick changes.
-	if(!g_Config.m_ClPixelWalk || Input.m_Direction == 0)
-	{
-		m_aS1ndromPixelWalkLastTick[Dummy] = Client()->GameTick(Dummy);
-		m_aS1ndromPixelWalkLastDirection[Dummy] = Input.m_Direction;
-		m_aS1ndromPixelWalkSuppress[Dummy] = false;
-		return;
-	}
-
-	const int CurrentTick = Client()->GameTick(Dummy);
-	if(m_aS1ndromPixelWalkLastDirection[Dummy] != Input.m_Direction || m_aS1ndromPixelWalkLastTick[Dummy] < 0)
-	{
-		m_aS1ndromPixelWalkLastDirection[Dummy] = Input.m_Direction;
-		m_aS1ndromPixelWalkLastTick[Dummy] = CurrentTick;
-		m_aS1ndromPixelWalkSuppress[Dummy] = false;
-	}
-	else if(m_aS1ndromPixelWalkLastTick[Dummy] != CurrentTick)
-	{
-		m_aS1ndromPixelWalkLastTick[Dummy] = CurrentTick;
-		m_aS1ndromPixelWalkSuppress[Dummy] = !m_aS1ndromPixelWalkSuppress[Dummy];
-	}
-
-	if(m_aS1ndromPixelWalkSuppress[Dummy])
-		Input.m_Direction = 0;
-'@
-if($controls.Contains($oldPixelWalk)) {
-    $controls = Replace-Once $controls $oldPixelWalk "" "old held-key PixelWalk throttling"
+$oldPixelMarker = "// PixelWalk: when a direction is held"
+$oldPixelStart = $controls.IndexOf($oldPixelMarker, [StringComparison]::Ordinal)
+if($oldPixelStart -ge 0)
+{
+    $lineStart = $controls.LastIndexOf([string][char]10, $oldPixelStart) + 1
+    $functionEnd = $controls.IndexOf(([string][char]10 + "}"), $oldPixelStart, [StringComparison]::Ordinal)
+    if($functionEnd -lt 0) {
+        throw "Could not find the end of ApplyS1ndromMovementAssist while removing the old PixelWalk block."
+    }
+    $controls = $controls.Remove($lineStart, $functionEnd - $lineStart)
 }
+
 
 # Give Auto Aled more tolerance for prediction/correction drift while keeping a short exit window.
 $controls = Replace-Once $controls "if(TravelDistance > 96.0f)" "if(TravelDistance > 160.0f)" "Auto Aled fast crossing distance limit"
