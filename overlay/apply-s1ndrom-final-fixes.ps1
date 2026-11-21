@@ -4,16 +4,22 @@ $Root = Join-Path $env:GITHUB_WORKSPACE "ddnet-source"
 $ControlsCpp = Join-Path $Root "src/game/client/components/controls.cpp"
 $PlayersCpp = Join-Path $Root "src/game/client/components/players.cpp"
 $SettingsCpp = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
-$NL = [Environment]::NewLine
+$NL = [string][char]10
+$CRLF = [string][char]13 + $NL
 $Tab = [string][char]9
 
 function Read-Utf8([string]$Path) {
-    return [IO.File]::ReadAllText($Path)
+    $Text = [IO.File]::ReadAllText($Path)
+    return $Text.Replace($CRLF, $NL)
 }
 function Write-Utf8([string]$Path, [string]$Text) {
+    $Text = $Text.Replace($CRLF, $NL)
     [IO.File]::WriteAllText($Path, $Text, [Text.UTF8Encoding]::new($false))
 }
 function Replace-Once([string]$Text, [string]$Old, [string]$New, [string]$Label) {
+    $Text = $Text.Replace($CRLF, $NL)
+    $Old = $Old.Replace($CRLF, $NL)
+    $New = $New.Replace($CRLF, $NL)
     $First = $Text.IndexOf($Old, [StringComparison]::Ordinal)
     if($First -lt 0 -or $Text.IndexOf($Old, $First + $Old.Length, [StringComparison]::Ordinal) -ge 0) {
         throw "Expected exactly one occurrence of '$Label'."
