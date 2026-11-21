@@ -91,19 +91,28 @@ if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
 }
 
 # Replace ordinary held-direction assignment with ordinary movement or one-tick pulses.
-$directionAnchor = @'
-		// set direction
-		m_aInputData[g_Config.m_ClDummy].m_Direction = 0;
-		if(m_aInputDirectionLeft[g_Config.m_ClDummy] && !m_aInputDirectionRight[g_Config.m_ClDummy])
-			m_aInputData[g_Config.m_ClDummy].m_Direction = -1;
-		if(!m_aInputDirectionLeft[g_Config.m_ClDummy] && m_aInputDirectionRight[g_Config.m_ClDummy])
-			m_aInputData[g_Config.m_ClDummy].m_Direction = 1;
-'@
-$directionReplacement = @'
-		// set direction
-		const int Dummy = g_Config.m_ClDummy;
-		m_aInputData[Dummy].m_Direction = 0;
-		if(g_Config.m_ClPixelWalk)
+$directionStart = "if(m_aInputDirectionLeft[g_Config.m_ClDummy] && !m_aInputDirectionRight[g_Config.m_ClDummy])"
+$directionEnd = "m_aInputData[g_Config.m_ClDummy].m_Direction = 1;"
+$firstDirection = $controls.IndexOf($directionStart, [StringComparison]::Ordinal)
+$lastDirection = $controls.IndexOf($directionEnd, [StringComparison]::Ordinal)
+if($firstDirection -lt 0 -or $lastDirection -lt $firstDirection) {
+    throw "Could not find the left/right direction statements in SnapInput."
+}
+if($controls.IndexOf($directionStart, $firstDirection + $directionStart.Length, [StringComparison]::Ordinal) -ge 0) {
+    throw "Found more than one left/right direction block in SnapInput."
+}
+$directionLogic = @'
+		if(!g_Config.m_ClPixelWalk)
+		{
+			if(m_aInputDirectionLeft[Dummy] && !m_aInputDirectionRight[Dummy])
+				m_aInputData[Dummy].m_Direction = -1;
+			if(!m_aInputDirectionLeft[Dummy] && m_aInputDirectionRight[Dummy])
+				m_aInputData[Dummy].m_Direction = 1;
+			m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
+			m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
+			m_aS1ndromPixelWalkStepPending[Dummy] = false;
+		}
+		else
 		{
 			const int CurrentTick = Client()->GameTick(Dummy);
 			if(m_aS1ndromPixelWalkPulseTick[Dummy] != CurrentTick)
@@ -120,20 +129,10 @@ $directionReplacement = @'
 			if(m_aS1ndromPixelWalkPulseTick[Dummy] == CurrentTick)
 				m_aInputData[Dummy].m_Direction = m_aS1ndromPixelWalkPulseDirection[Dummy];
 		}
-		else
-		{
-			if(m_aInputDirectionLeft[Dummy] && !m_aInputDirectionRight[Dummy])
-				m_aInputData[Dummy].m_Direction = -1;
-			if(!m_aInputDirectionLeft[Dummy] && m_aInputDirectionRight[Dummy])
-				m_aInputData[Dummy].m_Direction = 1;
-			m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
-			m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
-			m_aS1ndromPixelWalkStepPending[Dummy] = false;
-		}
 '@
-if(-not $controls.Contains("m_aS1ndromPixelWalkPulseTick[Dummy] = CurrentTick;")) {
-    $controls = Replace-Once $controls $directionAnchor $directionReplacement "SnapInput direction assignment"
-}
+$endAfter = $lastDirection + $directionEnd.Length
+$controls = $controls.Remove($firstDirection, $endAfter - $firstDirection).Insert($firstDirection, $directionLogic.TrimEnd())
+
 
 # Avoid Freeze: predict the moment the center of the Tee has penetrated about half a tile.
 $sampleAnchor = @'
