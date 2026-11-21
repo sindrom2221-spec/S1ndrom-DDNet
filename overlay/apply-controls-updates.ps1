@@ -102,6 +102,8 @@ if($controls.IndexOf($directionStart, $firstDirection + $directionStart.Length, 
     throw "Found more than one left/right direction block in SnapInput."
 }
 $directionLogic = @'
+		const int Dummy = g_Config.m_ClDummy;
+		m_aInputData[Dummy].m_Direction = 0;
 		if(!g_Config.m_ClPixelWalk)
 		{
 			if(m_aInputDirectionLeft[Dummy] && !m_aInputDirectionRight[Dummy])
