@@ -81,6 +81,7 @@ $inputNew = @'
 	const int Dummy = g_Config.m_ClDummy;
 	if(g_Config.m_ClPixelWalk && pState->m_PixelWalkDirection != 0)
 	{
+		*pState->m_apVariables[Dummy] = 0;
 		if(Stroke != 0)
 		{
 			pState->m_pControls->m_aS1ndromPixelWalkQueuedDirection[Dummy] = pState->m_PixelWalkDirection;
