@@ -2,6 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $Root = Join-Path $env:GITHUB_WORKSPACE "ddnet-source"
 $ControlsCpp = Join-Path $Root "src/game/client/components/controls.cpp"
+$ControlsHeaderPath = Join-Path $Root "src/game/client/components/controls.h"
 $PlayersCpp = Join-Path $Root "src/game/client/components/players.cpp"
 $SettingsCpp = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
 $NL = [string][char]10
@@ -33,6 +34,13 @@ $FovCall = $Tab + "RenderS1ndromFov();"
 if($controls.Contains($FovCall)) {
     $controls = Replace-Once $controls $FovCall "" "early FOV render call"
     Write-Utf8 $ControlsCpp $controls
+}
+$controlsHeader = Read-Utf8 $ControlsHeaderPath
+if(-not $controlsHeader.Contains("friend class CPlayers;")) {
+    $headerAnchor = "class CControls : public CComponent" + $NL + "{"
+    $headerReplacement = $headerAnchor + $NL + $Tab + "friend class CPlayers;"
+    $controlsHeader = Replace-Once $controlsHeader $headerAnchor $headerReplacement "CControls access for world-layer FOV drawing"
+    Write-Utf8 $ControlsHeaderPath $controlsHeader
 }
 $players = Read-Utf8 $PlayersCpp
 if(-not $players.Contains("m_Controls.RenderS1ndromFov();")) {
