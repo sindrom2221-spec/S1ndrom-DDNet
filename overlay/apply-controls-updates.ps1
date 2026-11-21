@@ -169,15 +169,7 @@ $controls = $controls.Remove($sampleStart, $sampleEnd - $sampleStart).Insert($sa
 
 
 # Do not brake 8 ticks ahead. Act only when the half-tile penetration threshold is one tick away.
-$currentHitAnchor = @'
-		if(CurrentHit >= 0)
-		{
-'@
-$currentHitReplacement = @'
-		if(CurrentHit >= 0 && CurrentHit <= 1)
-		{
-'@
-$controls = Replace-Once $controls $currentHitAnchor $currentHitReplacement "Avoid Freeze braking horizon"
+$controls = Replace-Once $controls "if(CurrentHit >= 0)" "if(CurrentHit >= 0 && CurrentHit <= 1)" "Avoid Freeze braking horizon"
 
 # Remove the old held-key PixelWalk throttling; pulse generation now happens in SnapInput.
 $oldPixelWalk = @'
