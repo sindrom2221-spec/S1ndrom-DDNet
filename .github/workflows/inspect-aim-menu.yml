@@ -107,3 +107,16 @@ jobs:
           Select-String -Path "ddnet-source/src/engine/shared/config_variables.h" -Pattern "ClAutoAled|AvoidFreeze|PixelWalk|HookAim|DummyHammer" | ForEach-Object { Write-Host $_.Line }
           Write-Host "---- S1ndrom controls header vars ----"
           Select-String -Path "ddnet-source/src/game/client/components/controls.h" -Pattern "Aled|Avoid|Pixel|Dummy" | ForEach-Object { Write-Host $_.Line }
+
+          $ranges = @(
+            @{Path="ddnet-source/src/game/client/components/controls.cpp"; Start=424; End=522},
+            @{Path="ddnet-source/src/game/client/components/controls.cpp"; Start=728; End=755},
+            @{Path="ddnet-source/src/game/client/gameclient.cpp"; Start=545; End=575}
+          )
+          foreach($range in $ranges) {
+            Write-Host ("---- {0}:{1}-{2} ----" -f $range.Path, $range.Start, $range.End)
+            $rangeLines = [IO.File]::ReadAllLines($range.Path)
+            for($line = $range.Start - 1; $line -lt [Math]::Min($range.End, $rangeLines.Length); $line++) {
+              Write-Host ("{0}: {1}" -f ($line + 1), $rangeLines[$line])
+            }
+          }
