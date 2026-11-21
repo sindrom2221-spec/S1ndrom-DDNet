@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $Root = Join-Path $env:GITHUB_WORKSPACE "ddnet-source"
 $ConfigPath = Join-Path $Root "src/engine/shared/config_variables.h"
 $ControlsCpp = Join-Path $Root "src/game/client/components/controls.cpp"
-$ControlsH = Join-Path $Root "src/game/client/components/controls.h"
+$ControlsHeaderPath = Join-Path $Root "src/game/client/components/controls.h"
 $GameClientCpp = Join-Path $Root "src/game/client/gameclient.cpp"
 $SettingsCpp = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
 $NL = [Environment]::NewLine
@@ -31,7 +31,7 @@ if(-not $config.Contains("ClS1ndromDummyHammerInterval")) {
 }
 
 # PixelWalk now emits a one-tick movement pulse for each key-down event.
-$controlsH = Read-Utf8 $ControlsH
+$controlsHeaderText = Read-Utf8 $ControlsHeaderPath
 $pixelHeaderAnchor = ([string][char]9 + "bool m_aS1ndromPixelWalkSuppress[NUM_DUMMIES]{};")
 $pixelHeaderAddition = @'
 	int m_aS1ndromPixelWalkPulseTick[NUM_DUMMIES]{-1, -1};
@@ -39,9 +39,9 @@ $pixelHeaderAddition = @'
 	int m_aS1ndromPixelWalkQueuedDirection[NUM_DUMMIES]{};
 	bool m_aS1ndromPixelWalkStepPending[NUM_DUMMIES]{};
 '@
-if(-not $controlsH.Contains("m_aS1ndromPixelWalkPulseTick")) {
-    $controlsH = Replace-Once $controlsH $pixelHeaderAnchor ($pixelHeaderAnchor + $NL + $pixelHeaderAddition.TrimEnd()) "PixelWalk header state"
-    Write-Utf8 $ControlsH $controlsH
+if(-not $controlsHeaderText.Contains("m_aS1ndromPixelWalkPulseTick")) {
+    $controlsHeaderText = Replace-Once $controlsHeaderText $pixelHeaderAnchor ($pixelHeaderAnchor + $NL + $pixelHeaderAddition.TrimEnd()) "PixelWalk header state"
+    Write-Utf8 $ControlsHeaderPath $controlsHeaderText
 }
 
 $controls = Read-Utf8 $ControlsCpp
