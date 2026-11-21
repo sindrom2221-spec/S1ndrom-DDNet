@@ -192,7 +192,7 @@ $controls = Replace-Once $controls "CCharacterCore::PhysicalSize() * 1.75f)" "CC
 
 # Replace the barely visible two-ray FOV with a bright MRX-like sector: laser-length rays, arc and center ray.
 $fovStartMarker = "void CControls::RenderS1ndromFov()"
-$fovEndMarker = "bool CControls::OnCursorMove("
+$fovEndMarker = "int CControls::SnapInput("
 $fovStart = $controls.IndexOf($fovStartMarker, [StringComparison]::Ordinal)
 $fovEnd = $controls.IndexOf($fovEndMarker, $fovStart, [StringComparison]::Ordinal)
 if($fovStart -lt 0 -or $fovEnd -lt $fovStart) {
