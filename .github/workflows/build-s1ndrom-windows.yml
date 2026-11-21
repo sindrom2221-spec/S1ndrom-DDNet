@@ -101,6 +101,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-controls-updates.ps1"
 
+      - name: Apply S1ndrom behavior fixes and tabbed keybind UI
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-s1ndrom-final-fixes.ps1"
+
       - name: Fix standard max calls for MSVC
         shell: pwsh
         run: |
