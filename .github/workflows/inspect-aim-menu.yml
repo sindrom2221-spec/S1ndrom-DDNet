@@ -82,6 +82,7 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/ddnet-aim/apply-menu.ps1"
           & "$env:GITHUB_WORKSPACE/overlay/apply-controls-updates.ps1"
+          & "$env:GITHUB_WORKSPACE/overlay/apply-s1ndrom-final-fixes.ps1"
 
       - name: Dump S1ndrom movement and aim source
         shell: pwsh
