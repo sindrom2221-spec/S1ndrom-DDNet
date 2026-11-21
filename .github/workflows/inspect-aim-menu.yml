@@ -34,11 +34,11 @@ jobs:
           if ($parts.Count -ne 3) { throw "Expected three patch payload parts; found $($parts.Count)." }
           $b64 = (($parts | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "")
           $b64 = $b64 -replace "\\s", ""
-          $expectedHash = "0178d1aafc1d5edbc5306c42a63accfa22014bc12d25080ab889e483e60f6161"
+          $expectedHash = "ebc7d39159f4bdf94a1a228ac5824146b07d5222ff6e5defad7b187e18d53889"
           $fixed = $false
-          if ($b64.Length -eq 11520) {
+          if ($b64.Length -eq 14380) {
             $candidateIndexes = @(-1)
-          } elseif ($b64.Length -eq 11521) {
+          } elseif ($b64.Length -eq 14381) {
             $candidateIndexes = 0..($b64.Length - 1)
           } else {
             throw "Unexpected patch payload length: $($b64.Length)."
@@ -47,7 +47,7 @@ jobs:
             $candidate = if ($index -ge 0) { $b64.Remove($index, 1) } else { $b64 }
             try {
               $compressed = [Convert]::FromBase64String($candidate)
-              if ($compressed.Length -ne 8640) { continue }
+              if ($compressed.Length -ne 10784) { continue }
               $inputStream = [IO.MemoryStream]::new($compressed)
               $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
               $outputStream = [IO.MemoryStream]::new()
@@ -81,3 +81,29 @@ jobs:
         shell: pwsh
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/ddnet-aim/apply-menu.ps1"
+
+      - name: Dump S1ndrom movement and aim source
+        shell: pwsh
+        run: |
+          $controls = "ddnet-source/src/game/client/components/controls.cpp"
+          $patterns = @("AutoAled", "AvoidFreeze", "PixelWalk", "HookAim", "RenderS1ndromFov", "DummyHammer", "Aled")
+          $sourceLines = [IO.File]::ReadAllLines($controls)
+          $printed = @{}
+          foreach($pattern in $patterns) {
+            for($i = 0; $i -lt $sourceLines.Length; $i++) {
+              if($sourceLines[$i] -match $pattern) {
+                $from = [Math]::Max(0, $i - 5)
+                $to = [Math]::Min($sourceLines.Length - 1, $i + 18)
+                for($line = $from; $line -le $to; $line++) {
+                  if(-not $printed.ContainsKey($line)) {
+                    Write-Host ("controls.cpp:{0}: {1}" -f ($line + 1), $sourceLines[$line])
+                    $printed[$line] = $true
+                  }
+                }
+              }
+            }
+          }
+          Write-Host "---- S1ndrom config vars ----"
+          Select-String -Path "ddnet-source/src/engine/shared/config_variables.h" -Pattern "ClAutoAled|AvoidFreeze|PixelWalk|HookAim|DummyHammer" | ForEach-Object { Write-Host $_.Line }
+          Write-Host "---- S1ndrom controls header vars ----"
+          Select-String -Path "ddnet-source/src/game/client/components/controls.h" -Pattern "Aled|Avoid|Pixel|Dummy" | ForEach-Object { Write-Host $_.Line }
