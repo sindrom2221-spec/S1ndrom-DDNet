@@ -60,7 +60,7 @@ jobs:
             $candidate = if ($index -ge 0) { $b64.Remove($index, 1) } else { $b64 }
             try {
               $compressed = [Convert]::FromBase64String($candidate)
-              if ($compressed.Length -ne 8640) { continue }
+              if ($compressed.Length -ne 10784) { continue }
               $inputStream = [IO.MemoryStream]::new($compressed)
               $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
               $outputStream = [IO.MemoryStream]::new()
