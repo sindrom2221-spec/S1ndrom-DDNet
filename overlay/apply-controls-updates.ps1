@@ -135,13 +135,16 @@ $controls = $controls.Remove($firstDirection, $endAfter - $firstDirection).Inser
 
 
 # Avoid Freeze: predict the moment the center of the Tee has penetrated about half a tile.
-$sampleAnchor = @'
-			const vec2 SamplePos = mix(PreviousPos, SimulatedCore.m_Pos, Sample / (float)Samples);
-			if(GetS1ndromFreezeTileIndex(ClientId, SamplePos) >= 0)
-				return Tick;
-'@
-$sampleReplacement = @'
-			const vec2 SamplePos = mix(PreviousPos, SimulatedCore.m_Pos, Sample / (float)Samples);
+$sampleCondition = "if(GetS1ndromFreezeTileIndex(ClientId, SamplePos) >= 0)"
+$sampleStart = $controls.IndexOf($sampleCondition, [StringComparison]::Ordinal)
+$sampleReturn = $controls.IndexOf("return Tick;", $sampleStart, [StringComparison]::Ordinal)
+if($sampleStart -lt 0 -or $sampleReturn -lt 0) {
+    throw "Could not find the current freeze-tile sample check."
+}
+if($controls.IndexOf($sampleCondition, $sampleStart + $sampleCondition.Length, [StringComparison]::Ordinal) -ge 0) {
+    throw "Found more than one freeze-tile sample check."
+}
+$sampleLogic = @'
 			const int FreezeTileIndex = GetS1ndromFreezeTileIndex(ClientId, SamplePos);
 			if(FreezeTileIndex >= 0)
 			{
@@ -161,7 +164,9 @@ $sampleReplacement = @'
 				}
 			}
 '@
-$controls = Replace-Once $controls $sampleAnchor $sampleReplacement "Avoid Freeze prediction tile penetration"
+$sampleEnd = $sampleReturn + "return Tick;".Length
+$controls = $controls.Remove($sampleStart, $sampleEnd - $sampleStart).Insert($sampleStart, $sampleLogic.TrimEnd())
+
 
 # Do not brake 8 ticks ahead. Act only when the half-tile penetration threshold is one tick away.
 $currentHitAnchor = @'
