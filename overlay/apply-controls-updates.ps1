@@ -209,36 +209,16 @@ $controls = Replace-Once $controls "Client()->GameTickSpeed() / 5" "Client()->Ga
 $controls = Replace-Once $controls "CCharacterCore::PhysicalSize() * 1.75f)" "CCharacterCore::PhysicalSize() * 2.25f)" "Auto Aled exit position tolerance"
 
 # Replace the barely visible two-ray FOV with a bright MRX-like sector: laser-length rays, arc and center ray.
-$oldFov = @'
-void CControls::RenderS1ndromFov()
-{
-	if(!g_Config.m_ClHookAimShowFov || (Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK) || !GameClient()->m_Snap.m_pLocalCharacter || GameClient()->m_Snap.m_SpecInfo.m_Active)
-		return;
-
-	const vec2 Origin = GameClient()->m_LocalCharacterPos;
-	vec2 Aim = m_aMousePos[g_Config.m_ClDummy];
-	if(length(Aim) < 0.001f)
-		Aim = vec2(1.0f, 0.0f);
-	Aim = normalize(Aim);
-
-	const float HalfAngle = (float)g_Config.m_ClHookAimFov * pi / 360.0f;
-	const float CosAngle = std::cos(HalfAngle);
-	const float SinAngle = std::sin(HalfAngle);
-	const vec2 LeftDir(Aim.x * CosAngle - Aim.y * SinAngle, Aim.x * SinAngle + Aim.y * CosAngle);
-	const vec2 RightDir(Aim.x * CosAngle + Aim.y * SinAngle, -Aim.x * SinAngle + Aim.y * CosAngle);
-	const float LaserReach = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[g_Config.m_ClDummy])->m_LaserReach;
-
-	IGraphics::CLineItem Lines[2] = {
-		IGraphics::CLineItem(Origin, Origin + LeftDir * LaserReach),
-		IGraphics::CLineItem(Origin, Origin + RightDir * LaserReach),
-	};
-	Graphics()->LinesBegin();
-	Graphics()->SetColor(ColorRGBA(0.20f, 0.78f, 1.0f, 0.88f));
-	Graphics()->LinesDraw(Lines, 2);
-	Graphics()->LinesEnd();
-	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+$fovStartMarker = "void CControls::RenderS1ndromFov()"
+$fovEndMarker = "bool CControls::OnCursorMove("
+$fovStart = $controls.IndexOf($fovStartMarker, [StringComparison]::Ordinal)
+$fovEnd = $controls.IndexOf($fovEndMarker, $fovStart, [StringComparison]::Ordinal)
+if($fovStart -lt 0 -or $fovEnd -lt $fovStart) {
+    throw "Could not find RenderS1ndromFov function boundaries."
 }
-'@
+if($controls.IndexOf($fovStartMarker, $fovStart + $fovStartMarker.Length, [StringComparison]::Ordinal) -ge 0) {
+    throw "Found more than one RenderS1ndromFov definition."
+}
 $newFov = @'
 void CControls::RenderS1ndromFov()
 {
@@ -287,8 +267,10 @@ void CControls::RenderS1ndromFov()
 	Graphics()->LinesEnd();
 	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
 }
+
 '@
-$controls = Replace-Once $controls $oldFov $newFov "RenderS1ndromFov function"
+$controls = $controls.Remove($fovStart, $fovEnd - $fovStart).Insert($fovStart, $newFov)
+
 Write-Utf8 $ControlsCpp $controls
 
 # Fast dummy hammer input is configurable. The server still enforces its real hammer hit cooldown.
