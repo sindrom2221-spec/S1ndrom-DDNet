@@ -1,0 +1,388 @@
+$ErrorActionPreference = "Stop"
+
+$Root = Join-Path $env:GITHUB_WORKSPACE "ddnet-source"
+$ConfigPath = Join-Path $Root "src/engine/shared/config_variables.h"
+$ControlsCpp = Join-Path $Root "src/game/client/components/controls.cpp"
+$ControlsH = Join-Path $Root "src/game/client/components/controls.h"
+$GameClientCpp = Join-Path $Root "src/game/client/gameclient.cpp"
+$SettingsCpp = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
+$NL = [Environment]::NewLine
+
+function Read-Utf8([string]$Path) {
+    return [IO.File]::ReadAllText($Path)
+}
+function Write-Utf8([string]$Path, [string]$Text) {
+    [IO.File]::WriteAllText($Path, $Text, [Text.UTF8Encoding]::new($false))
+}
+function Replace-Once([string]$Text, [string]$Old, [string]$New, [string]$Label) {
+    $First = $Text.IndexOf($Old, [StringComparison]::Ordinal)
+    if($First -lt 0 -or $Text.IndexOf($Old, $First + $Old.Length, [StringComparison]::Ordinal) -ge 0) {
+        throw "Expected exactly one occurrence of '$Label'."
+    }
+    return $Text.Remove($First, $Old.Length).Insert($First, $New)
+}
+
+# New hammer interval: 1 means request a dummy hammer input every game tick.
+$config = Read-Utf8 $ConfigPath
+$configAnchor = 'MACRO_CONFIG_INT(ClPixelWalk, cl_pixel_walk, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Only apply horizontal movement every other game tick for fine control")'
+if(-not $config.Contains("ClS1ndromDummyHammerInterval")) {
+    $config = Replace-Once $config $configAnchor ($configAnchor + $NL + 'MACRO_CONFIG_INT(ClS1ndromDummyHammerInterval, cl_s1ndrom_dummy_hammer_interval, 1, 1, 25, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Game ticks between automatic dummy hammer inputs; 1 is fastest")') "PixelWalk config anchor"
+    Write-Utf8 $ConfigPath $config
+}
+
+# PixelWalk now emits a one-tick movement pulse for each key-down event.
+$controlsH = Read-Utf8 $ControlsH
+$pixelHeaderAnchor = ("{0}bool m_aS1ndromPixelWalkSuppress[NUM_DUMMIES]{};" -f [char]9)
+$pixelHeaderAddition = @'
+	int m_aS1ndromPixelWalkPulseTick[NUM_DUMMIES]{-1, -1};
+	int m_aS1ndromPixelWalkPulseDirection[NUM_DUMMIES]{};
+	int m_aS1ndromPixelWalkQueuedDirection[NUM_DUMMIES]{};
+	bool m_aS1ndromPixelWalkStepPending[NUM_DUMMIES]{};
+'@
+if(-not $controlsH.Contains("m_aS1ndromPixelWalkPulseTick")) {
+    $controlsH = Replace-Once $controlsH $pixelHeaderAnchor ($pixelHeaderAnchor + $NL + $pixelHeaderAddition.TrimEnd()) "PixelWalk header state"
+    Write-Utf8 $ControlsH $controlsH
+}
+
+$controls = Read-Utf8 $ControlsCpp
+
+# Clear step state on reset.
+$resetAnchor = ("{0}m_aS1ndromPixelWalkSuppress[Dummy] = false;" -f [char]9)
+$resetAddition = @'
+	m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
+	m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
+	m_aS1ndromPixelWalkQueuedDirection[Dummy] = 0;
+	m_aS1ndromPixelWalkStepPending[Dummy] = false;
+'@
+if(-not $controls.Contains("m_aS1ndromPixelWalkStepPending[Dummy] = false;")) {
+    $controls = Replace-Once $controls $resetAnchor ($resetAnchor + $NL + $resetAddition.TrimEnd()) "PixelWalk ResetInput state"
+}
+
+# Intercept only left/right key events while PixelWalk is enabled; one key-down queues one step.
+$inputAnchor = @'
+	const int Stroke = pResult->GetInteger(0);
+	*pState->m_apVariables[g_Config.m_ClDummy] = Stroke;
+
+	if(Stroke != 0 && pState->m_IsMouseAction && g_Config.m_ClSubTickAiming && pState->m_pControls->GameClient()->m_Binds.m_HandlingNewBind)
+'@
+$inputReplacement = @'
+	const int Stroke = pResult->GetInteger(0);
+	const int Dummy = g_Config.m_ClDummy;
+	int *pVariable = pState->m_apVariables[Dummy];
+	CControls *pControls = pState->m_pControls;
+	if(g_Config.m_ClPixelWalk &&
+		(pVariable == &pControls->m_aInputDirectionLeft[Dummy] || pVariable == &pControls->m_aInputDirectionRight[Dummy]))
+	{
+		if(Stroke != 0)
+		{
+			pControls->m_aS1ndromPixelWalkQueuedDirection[Dummy] =
+				pVariable == &pControls->m_aInputDirectionLeft[Dummy] ? -1 : 1;
+			pControls->m_aS1ndromPixelWalkStepPending[Dummy] = true;
+		}
+		*pVariable = 0;
+		return;
+	}
+	*pVariable = Stroke;
+
+	if(Stroke != 0 && pState->m_IsMouseAction && g_Config.m_ClSubTickAiming && pState->m_pControls->GameClient()->m_Binds.m_HandlingNewBind)
+'@
+if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
+    $controls = Replace-Once $controls $inputAnchor $inputReplacement "ConKeyInputState movement interception"
+}
+
+# Replace ordinary held-direction assignment with ordinary movement or one-tick pulses.
+$directionAnchor = @'
+		// set direction
+		m_aInputData[g_Config.m_ClDummy].m_Direction = 0;
+		if(m_aInputDirectionLeft[g_Config.m_ClDummy] && !m_aInputDirectionRight[g_Config.m_ClDummy])
+			m_aInputData[g_Config.m_ClDummy].m_Direction = -1;
+		if(!m_aInputDirectionLeft[g_Config.m_ClDummy] && m_aInputDirectionRight[g_Config.m_ClDummy])
+			m_aInputData[g_Config.m_ClDummy].m_Direction = 1;
+'@
+$directionReplacement = @'
+		// set direction
+		const int Dummy = g_Config.m_ClDummy;
+		m_aInputData[Dummy].m_Direction = 0;
+		if(g_Config.m_ClPixelWalk)
+		{
+			const int CurrentTick = Client()->GameTick(Dummy);
+			if(m_aS1ndromPixelWalkPulseTick[Dummy] != CurrentTick)
+			{
+				m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
+				m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
+				if(m_aS1ndromPixelWalkStepPending[Dummy])
+				{
+					m_aS1ndromPixelWalkPulseTick[Dummy] = CurrentTick;
+					m_aS1ndromPixelWalkPulseDirection[Dummy] = m_aS1ndromPixelWalkQueuedDirection[Dummy];
+					m_aS1ndromPixelWalkStepPending[Dummy] = false;
+				}
+			}
+			if(m_aS1ndromPixelWalkPulseTick[Dummy] == CurrentTick)
+				m_aInputData[Dummy].m_Direction = m_aS1ndromPixelWalkPulseDirection[Dummy];
+		}
+		else
+		{
+			if(m_aInputDirectionLeft[Dummy] && !m_aInputDirectionRight[Dummy])
+				m_aInputData[Dummy].m_Direction = -1;
+			if(!m_aInputDirectionLeft[Dummy] && m_aInputDirectionRight[Dummy])
+				m_aInputData[Dummy].m_Direction = 1;
+			m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
+			m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
+			m_aS1ndromPixelWalkStepPending[Dummy] = false;
+		}
+'@
+if(-not $controls.Contains("m_aS1ndromPixelWalkPulseTick[Dummy] = CurrentTick;")) {
+    $controls = Replace-Once $controls $directionAnchor $directionReplacement "SnapInput direction assignment"
+}
+
+# Avoid Freeze: predict the moment the center of the Tee has penetrated about half a tile.
+$sampleAnchor = @'
+			const vec2 SamplePos = mix(PreviousPos, SimulatedCore.m_Pos, Sample / (float)Samples);
+			if(GetS1ndromFreezeTileIndex(ClientId, SamplePos) >= 0)
+				return Tick;
+'@
+$sampleReplacement = @'
+			const vec2 SamplePos = mix(PreviousPos, SimulatedCore.m_Pos, Sample / (float)Samples);
+			const int FreezeTileIndex = GetS1ndromFreezeTileIndex(ClientId, SamplePos);
+			if(FreezeTileIndex >= 0)
+			{
+				const int MapWidth = Collision()->GetWidth();
+				if(MapWidth > 0)
+				{
+					const int TileX = FreezeTileIndex % MapWidth;
+					const int TileY = FreezeTileIndex / MapWidth;
+					const float LocalX = SamplePos.x - TileX * 32.0f;
+					const float LocalY = SamplePos.y - TileY * 32.0f;
+					const vec2 Movement = SimulatedCore.m_Pos - PreviousPos;
+					const float Penetration = std::abs(Movement.x) >= std::abs(Movement.y) ?
+						(Movement.x >= 0.0f ? LocalX : 32.0f - LocalX) :
+						(Movement.y >= 0.0f ? LocalY : 32.0f - LocalY);
+					if(Penetration >= CCharacterCore::PhysicalSize() * 0.5f)
+						return Tick;
+				}
+			}
+'@
+$controls = Replace-Once $controls $sampleAnchor $sampleReplacement "Avoid Freeze prediction tile penetration"
+
+# Do not brake 8 ticks ahead. Act only when the half-tile penetration threshold is one tick away.
+$currentHitAnchor = @'
+		if(CurrentHit >= 0)
+		{
+'@
+$currentHitReplacement = @'
+		if(CurrentHit >= 0 && CurrentHit <= 1)
+		{
+'@
+$controls = Replace-Once $controls $currentHitAnchor $currentHitReplacement "Avoid Freeze braking horizon"
+
+# Remove the old held-key PixelWalk throttling; pulse generation now happens in SnapInput.
+$oldPixelWalk = @'
+	// PixelWalk: when a direction is held, keep the first movement tick and
+	// suppress the next one. The phase advances only when the game tick changes.
+	if(!g_Config.m_ClPixelWalk || Input.m_Direction == 0)
+	{
+		m_aS1ndromPixelWalkLastTick[Dummy] = Client()->GameTick(Dummy);
+		m_aS1ndromPixelWalkLastDirection[Dummy] = Input.m_Direction;
+		m_aS1ndromPixelWalkSuppress[Dummy] = false;
+		return;
+	}
+
+	const int CurrentTick = Client()->GameTick(Dummy);
+	if(m_aS1ndromPixelWalkLastDirection[Dummy] != Input.m_Direction || m_aS1ndromPixelWalkLastTick[Dummy] < 0)
+	{
+		m_aS1ndromPixelWalkLastDirection[Dummy] = Input.m_Direction;
+		m_aS1ndromPixelWalkLastTick[Dummy] = CurrentTick;
+		m_aS1ndromPixelWalkSuppress[Dummy] = false;
+	}
+	else if(m_aS1ndromPixelWalkLastTick[Dummy] != CurrentTick)
+	{
+		m_aS1ndromPixelWalkLastTick[Dummy] = CurrentTick;
+		m_aS1ndromPixelWalkSuppress[Dummy] = !m_aS1ndromPixelWalkSuppress[Dummy];
+	}
+
+	if(m_aS1ndromPixelWalkSuppress[Dummy])
+		Input.m_Direction = 0;
+'@
+if($controls.Contains($oldPixelWalk)) {
+    $controls = Replace-Once $controls $oldPixelWalk "" "old held-key PixelWalk throttling"
+}
+
+# Give Auto Aled more tolerance for prediction/correction drift while keeping a short exit window.
+$controls = Replace-Once $controls "if(TravelDistance > 96.0f)" "if(TravelDistance > 160.0f)" "Auto Aled fast crossing distance limit"
+$controls = Replace-Once $controls "Client()->GameTickSpeed() / 5" "Client()->GameTickSpeed() / 3" "Auto Aled fresh exit window"
+$controls = Replace-Once $controls "CCharacterCore::PhysicalSize() * 1.75f)" "CCharacterCore::PhysicalSize() * 2.25f)" "Auto Aled exit position tolerance"
+
+# Replace the barely visible two-ray FOV with a bright MRX-like sector: laser-length rays, arc and center ray.
+$oldFov = @'
+void CControls::RenderS1ndromFov()
+{
+	if(!g_Config.m_ClHookAimShowFov || (Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK) || !GameClient()->m_Snap.m_pLocalCharacter || GameClient()->m_Snap.m_SpecInfo.m_Active)
+		return;
+
+	const vec2 Origin = GameClient()->m_LocalCharacterPos;
+	vec2 Aim = m_aMousePos[g_Config.m_ClDummy];
+	if(length(Aim) < 0.001f)
+		Aim = vec2(1.0f, 0.0f);
+	Aim = normalize(Aim);
+
+	const float HalfAngle = (float)g_Config.m_ClHookAimFov * pi / 360.0f;
+	const float CosAngle = std::cos(HalfAngle);
+	const float SinAngle = std::sin(HalfAngle);
+	const vec2 LeftDir(Aim.x * CosAngle - Aim.y * SinAngle, Aim.x * SinAngle + Aim.y * CosAngle);
+	const vec2 RightDir(Aim.x * CosAngle + Aim.y * SinAngle, -Aim.x * SinAngle + Aim.y * CosAngle);
+	const float LaserReach = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[g_Config.m_ClDummy])->m_LaserReach;
+
+	IGraphics::CLineItem Lines[2] = {
+		IGraphics::CLineItem(Origin, Origin + LeftDir * LaserReach),
+		IGraphics::CLineItem(Origin, Origin + RightDir * LaserReach),
+	};
+	Graphics()->LinesBegin();
+	Graphics()->SetColor(ColorRGBA(0.20f, 0.78f, 1.0f, 0.88f));
+	Graphics()->LinesDraw(Lines, 2);
+	Graphics()->LinesEnd();
+	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+}
+'@
+$newFov = @'
+void CControls::RenderS1ndromFov()
+{
+	if(!g_Config.m_ClHookAimShowFov || (Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK) || !GameClient()->m_Snap.m_pLocalCharacter || GameClient()->m_Snap.m_SpecInfo.m_Active)
+		return;
+
+	const int Dummy = g_Config.m_ClDummy;
+	const vec2 Origin = GameClient()->m_LocalCharacterPos;
+	vec2 Aim = m_aTargetPos[Dummy] - Origin;
+	if(length(Aim) < 0.001f)
+		Aim = m_aMousePos[Dummy];
+	if(length(Aim) < 0.001f)
+		Aim = vec2(1.0f, 0.0f);
+	Aim = normalize(Aim);
+
+	const float HalfAngle = (float)g_Config.m_ClHookAimFov * pi / 360.0f;
+	const float LaserReach = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_LaserReach;
+	constexpr int ArcSegments = 40;
+	auto DirectionAt = [&](float Angle) {
+		const float CosAngle = std::cos(Angle);
+		const float SinAngle = std::sin(Angle);
+		return vec2(Aim.x * CosAngle - Aim.y * SinAngle, Aim.x * SinAngle + Aim.y * CosAngle);
+	};
+
+	const vec2 LeftDir = DirectionAt(-HalfAngle);
+	const vec2 RightDir = DirectionAt(HalfAngle);
+	IGraphics::CLineItem Lines[ArcSegments + 2];
+	Lines[0] = IGraphics::CLineItem(Origin, Origin + LeftDir * LaserReach);
+	Lines[1] = IGraphics::CLineItem(Origin, Origin + RightDir * LaserReach);
+	for(int i = 0; i < ArcSegments; ++i)
+	{
+		const float AngleA = -HalfAngle + 2.0f * HalfAngle * i / ArcSegments;
+		const float AngleB = -HalfAngle + 2.0f * HalfAngle * (i + 1) / ArcSegments;
+		Lines[2 + i] = IGraphics::CLineItem(Origin + DirectionAt(AngleA) * LaserReach, Origin + DirectionAt(AngleB) * LaserReach);
+	}
+
+	Graphics()->LinesBegin();
+	Graphics()->SetColor(ColorRGBA(0.05f, 0.95f, 1.0f, 1.0f));
+	Graphics()->LinesDraw(Lines, ArcSegments + 2);
+	Graphics()->LinesEnd();
+
+	IGraphics::CLineItem CenterLine(Origin, Origin + Aim * LaserReach);
+	Graphics()->LinesBegin();
+	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+	Graphics()->LinesDraw(&CenterLine, 1);
+	Graphics()->LinesEnd();
+	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+}
+'@
+$controls = Replace-Once $controls $oldFov $newFov "RenderS1ndromFov function"
+Write-Utf8 $ControlsCpp $controls
+
+# Fast dummy hammer input is configurable. The server still enforces its real hammer hit cooldown.
+$gameClient = Read-Utf8 $GameClientCpp
+$oldHammerRate = @'
+		if(m_DummyFire % 25 != 0)
+'@
+$newHammerRate = @'
+		const int DummyHammerInterval = g_Config.m_ClS1ndromDummyHammerInterval > 0 ? g_Config.m_ClS1ndromDummyHammerInterval : 1;
+		if(m_DummyFire % DummyHammerInterval != 0)
+'@
+$gameClient = Replace-Once $gameClient $oldHammerRate $newHammerRate "Dummy hammer interval"
+Write-Utf8 $GameClientCpp $gameClient
+
+# S1ndrom settings: bind instructions and a button that binds W only after the user clicks it.
+$ui = @'
+/* S1ndrom client settings. */
+#include "menus.h"
+
+#include <base/color.h>
+
+#include <engine/console.h>
+#include <engine/graphics.h>
+#include <engine/shared/config.h>
+
+#include <game/client/ui.h>
+#include <game/localization.h>
+
+void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
+{
+	static CButtonContainer s_BindDummyHammerW;
+	CUIRect Row, Label, Control;
+
+	MainView.HSplitTop(32.0f, &Row, &MainView);
+	Ui()->DoLabel(&Row, Localize("S1ndrom"), 20.0f, TEXTALIGN_ML);
+
+	MainView.HSplitTop(8.0f, nullptr, &MainView);
+	MainView.HSplitTop(26.0f, &Row, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClAutoAled, Localize("Auto Aled"), g_Config.m_ClAutoAled, &Row))
+		g_Config.m_ClAutoAled ^= 1;
+	Ui()->DoToolTip(&g_Config.m_ClAutoAled, &Row, Localize("Hammer a teammate only after a detected freeze-tile exit and while they remain within hammer range"));
+
+	MainView.HSplitTop(26.0f, &Row, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClAvoidFreeze, Localize("Avoid Freeze"), g_Config.m_ClAvoidFreeze, &Row))
+		g_Config.m_ClAvoidFreeze ^= 1;
+	Ui()->DoToolTip(&g_Config.m_ClAvoidFreeze, &Row, Localize("Stops or reverses only when the Tee is about to be roughly halfway into a freeze tile"));
+
+	MainView.HSplitTop(26.0f, &Row, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClPixelWalk, Localize("PixelWalk"), g_Config.m_ClPixelWalk, &Row))
+		g_Config.m_ClPixelWalk ^= 1;
+	Ui()->DoToolTip(&g_Config.m_ClPixelWalk, &Row, Localize("With PixelWalk enabled, one tap on a left or right movement key makes one short movement step"));
+
+	MainView.HSplitTop(26.0f, &Row, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClHookAim, Localize("Enable Hook Aim"), g_Config.m_ClHookAim, &Row))
+		g_Config.m_ClHookAim ^= 1;
+	Ui()->DoToolTip(&g_Config.m_ClHookAim, &Row, Localize("Adjusts aim toward a visible teammate inside the sector only while hook is held"));
+
+	MainView.HSplitTop(26.0f, &Row, &MainView);
+	if(DoButton_CheckBox(&g_Config.m_ClHookAimShowFov, Localize("Show FOV sector"), g_Config.m_ClHookAimShowFov, &Row))
+		g_Config.m_ClHookAimShowFov ^= 1;
+	Ui()->DoToolTip(&g_Config.m_ClHookAimShowFov, &Row, Localize("Bright sector with an arc; its range equals the current laser reach"));
+
+	if(g_Config.m_ClHookAimShowFov || g_Config.m_ClHookAim)
+	{
+		MainView.HSplitTop(26.0f, &Row, &MainView);
+		Row.VSplitLeft(180.0f, &Label, &Control);
+		Ui()->DoLabel(&Label, Localize("FOV angle"), 14.0f, TEXTALIGN_ML);
+		Ui()->DoScrollbarOption(&g_Config.m_ClHookAimFov, &g_Config.m_ClHookAimFov, &Control, "", 5, 180, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "°");
+	}
+
+	MainView.HSplitTop(26.0f, &Row, &MainView);
+	Row.VSplitLeft(180.0f, &Label, &Control);
+	Ui()->DoLabel(&Label, Localize("Dummy hammer interval"), 14.0f, TEXTALIGN_ML);
+	Ui()->DoScrollbarOption(&g_Config.m_ClS1ndromDummyHammerInterval, &g_Config.m_ClS1ndromDummyHammerInterval, &Control, "", 1, 25, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
+
+	MainView.HSplitTop(27.0f, &Row, &MainView);
+	if(DoButton_Menu(&s_BindDummyHammerW, Localize("Bind W to fast Dummy hammer"), 0, &Row, BUTTONFLAG_LEFT, nullptr, IGraphics::CORNER_ALL, 4.0f, 0.0f, ColorRGBA(0.08f, 0.46f, 0.60f, 1.0f)))
+		Console()->ExecuteLine("bind w +toggle cl_dummy_hammer 1 0", IConsole::CLIENT_ID_UNSPECIFIED);
+	Ui()->DoToolTip(&s_BindDummyHammerW, &Row, Localize("This replaces the current W binding. Hold W to make Dummy hammer; release W to stop."));
+
+	MainView.HSplitTop(42.0f, &Row, &MainView);
+	Ui()->DoLabel(&Row, Localize("Any key binds (replace <key> with a key name):"), 12.0f, TEXTALIGN_ML);
+	MainView.HSplitTop(34.0f, &Row, &MainView);
+	Ui()->DoLabel(&Row, "bind <key> toggle cl_avoid_freeze", 12.0f, TEXTALIGN_ML);
+	MainView.HSplitTop(26.0f, &Row, &MainView);
+	Ui()->DoLabel(&Row, "bind <key> toggle cl_pixel_walk", 12.0f, TEXTALIGN_ML);
+}
+'@
+Write-Utf8 $SettingsCpp $ui
+
+Write-Host "Applied S1ndrom movement, FOV, bind and Dummy hammer updates."
+Write-Host "PixelWalk is now one step per key-down; Avoid Freeze waits for half-tile penetration and the final tick."
+Write-Host "The W bind is applied only when the user presses the menu button."
