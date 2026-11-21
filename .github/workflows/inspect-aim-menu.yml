@@ -115,6 +115,8 @@ jobs:
             @{Path="ddnet-source/src/game/client/components/menus_settings_s1ndrom.cpp"; Start=1; End=240}
             @{Path="ddnet-source/src/game/client/components/controls.cpp"; Start=35; End=150}
             @{Path="ddnet-source/src/game/client/components/controls.cpp"; Start=850; End=910}
+            @{Path="ddnet-source/src/game/client/components/controls.cpp"; Start=760; End=850}
+            @{Path="ddnet-source/src/game/client/components/controls.cpp"; Start=920; End=965}
           )
           foreach($range in $ranges) {
             Write-Host ("---- {0}:{1}-{2} ----" -f $range.Path, $range.Start, $range.End)
