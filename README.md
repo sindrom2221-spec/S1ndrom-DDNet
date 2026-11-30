@@ -9,9 +9,10 @@
 - **PixelWalk** — чередует горизонтальные тики движения и паузы, чтобы точнее позиционироваться. Прыжок и крюк эта функция не блокирует.
 - **Hook Aim** — корректирует направление только пока игрок держит кнопку крюка; сам крюк не нажимает.
 - **MRX-style FOV** — настраиваемый сектор из двух линий с длиной, соответствующей LaserReach.
+- **VISUALS** — неоновые контуры и пульсирующие ореолы вокруг видимых игроков, опциональные линии-индикаторы, выбор палитры и интенсивности. Dummy подсвечивается фиолетовым, друзья — зелёным, отмеченные враги — красным.
 - Отдельная вкладка настроек **S1ndrom**.
 
-Настройки сохранены в конфиге клиента: `cl_auto_aled`, `cl_avoid_freeze`, `cl_pixel_walk`, `cl_hook_aim`, `cl_hook_aim_show_fov`, `cl_hook_aim_fov`.
+Настройки сохранены в конфиге клиента: `cl_auto_aled`, `cl_avoid_freeze`, `cl_pixel_walk`, `cl_hook_aim`, `cl_hook_aim_show_fov`, `cl_hook_aim_fov`, `cl_s1ndrom_visual_outline`, `cl_s1ndrom_visual_halo`, `cl_s1ndrom_visual_tracers`, `cl_s1ndrom_visual_intensity`, `cl_s1ndrom_visual_style`.
 
 ## Сборка Windows x64
 
