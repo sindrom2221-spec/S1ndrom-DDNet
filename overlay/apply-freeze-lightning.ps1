@@ -27,7 +27,7 @@ function Replace-Once([string]$Text, [string]$Old, [string]$New, [string]$Label)
 
 # Saved local freeze-entry effect settings.
 $config = Read-Utf8 $ConfigPath
-$configAnchor = 'MACRO_CONFIG_COL(ClS1ndromVisualTeleportTilesColor, cl_s1ndrom_visual_teleport_tiles_color, 15466403, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Teleport tile outline color")'
+$configAnchor = 'MACRO_CONFIG_COL(ClS1ndromVisualTeleportTilesColor, cl_s1ndrom_visual_teleport_tiles_color, 15466403, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Teleport zone edge stripe color")'
 $configExtra = @'
 MACRO_CONFIG_INT(ClS1ndromVisualFreezeLightning, cl_s1ndrom_visual_freeze_lightning, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show a lightning strike when the local tee enters freeze")
 MACRO_CONFIG_COL(ClS1ndromVisualFreezeLightningColor, cl_s1ndrom_visual_freeze_lightning_color, 16763904, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Freeze-entry lightning color")
