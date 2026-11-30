@@ -66,7 +66,8 @@ $detectAnchor = $Tab + "ScreenRect.Expand(PlayerBorderBuffer);"
 $players = Replace-Once $players $detectAnchor ($detectAnchor + $NL + $freezeDetection.TrimEnd()) "ScreenRect expansion in CPlayers::OnRender"
 
 $lightningRender = @'
-// S1ndrom freeze-entry lightning: a short bolt, bright core and expanding impact ring.
+// S1ndrom realistic freeze-entry lightning: animated branching discharge,
+// layered glow, bright core, ground impact ring and short sparks.
 		if(g_Config.m_ClS1ndromVisualFreezeLightning && S1ndromLocalClientId >= 0 && s_S1ndromFreezeLightningStart >= 0.0)
 		{
 			const float Duration = g_Config.m_ClS1ndromVisualFreezeLightningDuration / 1000.0f;
@@ -80,37 +81,69 @@ $lightningRender = @'
 					const float Fade = 1.0f - Progress;
 					const float Strength = std::clamp(g_Config.m_ClS1ndromVisualFreezeLightningIntensity / 100.0f, 0.1f, 1.0f);
 					const ColorRGBA BoltColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeLightningColor));
-					const vec2 BoltPoints[7] = {
-						Pos + vec2(-7.0f, -138.0f),
-						Pos + vec2(5.0f, -116.0f),
-						Pos + vec2(-9.0f, -94.0f),
-						Pos + vec2(12.0f, -72.0f),
-						Pos + vec2(-4.0f, -51.0f),
-						Pos + vec2(8.0f, -30.0f),
-						Pos + vec2(1.0f, -14.0f)};
-					IGraphics::CLineItem Lightning[9];
-					for(int Segment = 0; Segment < 6; ++Segment)
-						Lightning[Segment] = IGraphics::CLineItem(BoltPoints[Segment], BoltPoints[Segment + 1]);
-					Lightning[6] = IGraphics::CLineItem(BoltPoints[2], BoltPoints[2] + vec2(-25.0f, 9.0f));
-					Lightning[7] = IGraphics::CLineItem(BoltPoints[4], BoltPoints[4] + vec2(22.0f, 8.0f));
-					Lightning[8] = IGraphics::CLineItem(BoltPoints[5], BoltPoints[5] + vec2(-17.0f, 7.0f));
 
-					DrawThickSegments(Lightning, 9, 15.0f, BoltColor.WithAlpha(Strength * Fade * 0.20f));
-					DrawThickSegments(Lightning, 9, 7.0f, BoltColor.WithAlpha(Strength * Fade * 0.52f));
-					DrawThickSegments(Lightning, 9, 3.0f, ColorRGBA(1.0f, 1.0f, 1.0f, Strength * Fade));
+					constexpr int MainSegments = 10;
+					vec2 MainPoints[MainSegments + 1];
+					IGraphics::CLineItem Lightning[32];
+					int LightningCount = 0;
+					for(int Segment = 0; Segment <= MainSegments; ++Segment)
+					{
+						const float T = (float)Segment / (float)MainSegments;
+						const float Envelope = std::sin(pi * T);
+						const float Drift =
+							std::sin(Age * 31.0f + Segment * 2.71f) * 10.0f * Envelope +
+							std::sin(Age * 17.0f - Segment * 4.13f) * 4.5f * Envelope;
+						MainPoints[Segment] = Pos + vec2(Drift, -164.0f + 150.0f * T);
+						if(Segment > 0)
+							Lightning[LightningCount++] = IGraphics::CLineItem(MainPoints[Segment - 1], MainPoints[Segment]);
+					}
 
-					constexpr int ImpactSegments = 32;
+					for(int Branch = 2; Branch <= 8; Branch += 2)
+					{
+						const float Side = (Branch % 4 == 0) ? -1.0f : 1.0f;
+						const vec2 Root = MainPoints[Branch];
+						const vec2 Fork = Root + vec2(Side * (12.0f + 3.0f * std::sin(Age * 29.0f + Branch)), -3.0f);
+						const vec2 Tip = Fork + vec2(Side * (13.0f + 4.0f * std::sin(Age * 23.0f + Branch * 2.0f)), 11.0f);
+						Lightning[LightningCount++] = IGraphics::CLineItem(Root, Fork);
+						Lightning[LightningCount++] = IGraphics::CLineItem(Fork, Tip);
+						if(Branch == 4 || Branch == 8)
+						{
+							const vec2 TinyFork = Fork + vec2(-Side * 7.0f, 4.0f);
+							Lightning[LightningCount++] = IGraphics::CLineItem(Fork, TinyFork);
+						}
+					}
+
+					DrawThickSegments(Lightning, LightningCount, 24.0f, BoltColor.WithAlpha(Strength * Fade * 0.10f));
+					DrawThickSegments(Lightning, LightningCount, 12.0f, BoltColor.WithAlpha(Strength * Fade * 0.27f));
+					DrawThickSegments(Lightning, LightningCount, 5.0f, BoltColor.WithAlpha(Strength * Fade * 0.94f));
+					DrawThickSegments(Lightning, LightningCount, 1.8f, ColorRGBA(0.94f, 0.99f, 1.0f, Strength * Fade));
+
+					constexpr int ImpactSegments = 48;
 					IGraphics::CLineItem ImpactRing[ImpactSegments];
-					const float Radius = 10.0f + Progress * 28.0f;
+					IGraphics::CLineItem ImpactSparks[16];
+					const vec2 Impact = Pos + vec2(0.0f, 23.0f);
+					const float RadiusX = 9.0f + Progress * 54.0f;
+					const float RadiusY = 3.0f + Progress * 13.0f;
 					for(int Segment = 0; Segment < ImpactSegments; ++Segment)
 					{
 						const float AngleA = 2.0f * pi * (float)Segment / (float)ImpactSegments;
 						const float AngleB = 2.0f * pi * (float)(Segment + 1) / (float)ImpactSegments;
-						const vec2 From = Pos + vec2(std::cos(AngleA), std::sin(AngleA)) * Radius;
-						const vec2 To = Pos + vec2(std::cos(AngleB), std::sin(AngleB)) * Radius;
+						const vec2 From = Impact + vec2(std::cos(AngleA) * RadiusX, std::sin(AngleA) * RadiusY);
+						const vec2 To = Impact + vec2(std::cos(AngleB) * RadiusX, std::sin(AngleB) * RadiusY);
 						ImpactRing[Segment] = IGraphics::CLineItem(From, To);
 					}
-					DrawThickSegments(ImpactRing, ImpactSegments, 3.0f, BoltColor.WithAlpha(Strength * Fade * 0.72f));
+					for(int Spark = 0; Spark < 8; ++Spark)
+					{
+						const float Angle = 2.0f * pi * (float)Spark / 8.0f + 0.18f * std::sin(Age * 24.0f + Spark);
+						const vec2 Direction(std::cos(Angle), std::sin(Angle) * 0.38f);
+						const vec2 From = Impact + Direction * (RadiusX * 0.55f);
+						const vec2 To = Impact + Direction * (RadiusX * (0.72f + 0.12f * std::sin(Age * 35.0f + Spark)));
+						ImpactSparks[Spark * 2] = IGraphics::CLineItem(From, To);
+						ImpactSparks[Spark * 2 + 1] = IGraphics::CLineItem(To, To + vec2(-Direction.y, Direction.x) * (4.0f + Spark % 3));
+					}
+					DrawThickSegments(ImpactRing, ImpactSegments, 9.0f, BoltColor.WithAlpha(Strength * Fade * 0.12f));
+					DrawThickSegments(ImpactRing, ImpactSegments, 3.0f, BoltColor.WithAlpha(Strength * Fade * 0.86f));
+					DrawThickSegments(ImpactSparks, 16, 2.4f, ColorRGBA(0.91f, 0.98f, 1.0f, Strength * Fade * 0.92f));
 				}
 			}
 		}
