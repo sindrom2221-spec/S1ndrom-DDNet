@@ -116,6 +116,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-visuals-customization.ps1"
 
+      - name: Add editable freeze, deep-freeze and teleport map tile outlines
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-map-tile-highlights.ps1"
+
       - name: Fix standard max calls for MSVC
         shell: pwsh
         run: |
