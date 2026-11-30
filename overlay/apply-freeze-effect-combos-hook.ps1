@@ -388,7 +388,7 @@ $newHookChain = @'
 			}
 			const ColorRGBA LeafColor(0.44f, 0.94f, 0.34f, HookAlpha * 0.90f);
 			DrawHookSegments(vHookMain, HookWidth + 9.0f, HookColor.WithAlpha(HookAlpha * 0.10f));
-			DrawHookSegments(vHookSecond, HookWidth + 3.0f, HookColor.WithAlpha(HookAlpha * 0.20f));
+			DrawHookSegments(vVineSecond, HookWidth + 3.0f, HookColor.WithAlpha(HookAlpha * 0.20f));
 			DrawHookSegments(vHookMain, HookWidth, HookColor.WithAlpha(HookAlpha));
 			DrawHookSegments(vVineSecond, std::max(1.2f, HookWidth * 0.62f), HookColor.WithAlpha(HookAlpha * 0.82f));
 			DrawHookSegments(vHookDetails, std::max(1.2f, HookWidth * 0.58f), LeafColor);
