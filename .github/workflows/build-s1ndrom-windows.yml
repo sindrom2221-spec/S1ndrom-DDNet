@@ -126,6 +126,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-freeze-lightning.ps1"
 
+      - name: Add combinable freeze effects and custom lightning or vine hooks
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-freeze-effect-combos-hook.ps1"
+
       - name: Fix standard max calls for MSVC
         shell: pwsh
         run: |
