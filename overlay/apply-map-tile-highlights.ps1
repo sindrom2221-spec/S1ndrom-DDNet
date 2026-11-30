@@ -30,11 +30,11 @@ $config = Read-Utf8 $ConfigPath
 $configAnchor = 'MACRO_CONFIG_COL(ClS1ndromVisualFoesColor, cl_s1ndrom_visual_foes_color, 16580495, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Dedicated marked foes visual color")'
 $configExtra = @'
 MACRO_CONFIG_INT(ClS1ndromVisualFreezeTiles, cl_s1ndrom_visual_freeze_tiles, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Outline freeze and live-freeze map tiles")
-MACRO_CONFIG_COL(ClS1ndromVisualFreezeTilesColor, cl_s1ndrom_visual_freeze_tiles_color, 8781702, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Freeze tile outline color")
+MACRO_CONFIG_COL(ClS1ndromVisualFreezeTilesColor, cl_s1ndrom_visual_freeze_tiles_color, 8781702, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Freeze zone edge stripe color")
 MACRO_CONFIG_INT(ClS1ndromVisualDeepFreezeTiles, cl_s1ndrom_visual_deep_freeze_tiles, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Outline deep-freeze map tiles")
-MACRO_CONFIG_COL(ClS1ndromVisualDeepFreezeTilesColor, cl_s1ndrom_visual_deep_freeze_tiles_color, 12910492, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Deep-freeze tile outline color")
+MACRO_CONFIG_COL(ClS1ndromVisualDeepFreezeTilesColor, cl_s1ndrom_visual_deep_freeze_tiles_color, 12910492, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Deep-freeze zone edge stripe color")
 MACRO_CONFIG_INT(ClS1ndromVisualTeleportTiles, cl_s1ndrom_visual_teleport_tiles, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Outline teleport map tiles")
-MACRO_CONFIG_COL(ClS1ndromVisualTeleportTilesColor, cl_s1ndrom_visual_teleport_tiles_color, 15466403, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Teleport tile outline color")
+MACRO_CONFIG_COL(ClS1ndromVisualTeleportTilesColor, cl_s1ndrom_visual_teleport_tiles_color, 15466403, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Teleport zone edge stripe color")
 '@
 if(-not $config.Contains("ClS1ndromVisualFreezeTilesColor")) {
     $config = Replace-Once $config $configAnchor ($configAnchor + $NL + $configExtra.TrimEnd()) "S1ndrom player color config anchor"
@@ -49,7 +49,8 @@ $newGuard = "if(g_Config.m_ClS1ndromVisualOutline || g_Config.m_ClS1ndromVisualH
 $players = Replace-Once $players $oldGuard $newGuard "S1ndrom visual renderer guard"
 
 $tileRender = @'
-// S1ndrom map tile outlines. Drawn in world coordinates, below the tees.
+// S1ndrom map-zone edge stripes. Only the OUTER boundary of a contiguous
+// freeze/deep-freeze/teleport region is drawn; individual tile grids are omitted.
 		const CCollision *pCollision = GameClient()->Collision();
 		if(pCollision->GameLayer())
 		{
@@ -62,56 +63,84 @@ $tileRender = @'
 			const int MinTileY = std::max(0, (int)std::floor(ScreenRect.m_TopLeft.y / 32.0f));
 			const int MaxTileY = std::min(MapHeight - 1, (int)std::floor(ScreenRect.m_BottomRight.y / 32.0f));
 
-			std::vector<IGraphics::CLineItem> vFreezeTileLines;
-			std::vector<IGraphics::CLineItem> vDeepFreezeTileLines;
-			std::vector<IGraphics::CLineItem> vTeleportTileLines;
+			std::vector<IGraphics::CLineItem> vFreezeEdges;
+			std::vector<IGraphics::CLineItem> vDeepFreezeEdges;
+			std::vector<IGraphics::CLineItem> vTeleportEdges;
 
-			auto AddTileOutline = [](std::vector<IGraphics::CLineItem> &vLines, int TileX, int TileY) {
-				const float Left = TileX * 32.0f + 1.5f;
-				const float Top = TileY * 32.0f + 1.5f;
-				const float Right = (TileX + 1) * 32.0f - 1.5f;
-				const float Bottom = (TileY + 1) * 32.0f - 1.5f;
-				const vec2 TopLeft(Left, Top);
-				const vec2 TopRight(Right, Top);
-				const vec2 BottomRight(Right, Bottom);
-				const vec2 BottomLeft(Left, Bottom);
-				vLines.emplace_back(TopLeft, TopRight);
-				vLines.emplace_back(TopRight, BottomRight);
-				vLines.emplace_back(BottomRight, BottomLeft);
-				vLines.emplace_back(BottomLeft, TopLeft);
+			auto IsInsideMap = [MapWidth, MapHeight](int TileX, int TileY) {
+				return TileX >= 0 && TileY >= 0 && TileX < MapWidth && TileY < MapHeight;
+			};
+			auto IsFreezeAt = [&](int TileX, int TileY) {
+				if(!IsInsideMap(TileX, TileY))
+					return false;
+				const int Index = TileY * MapWidth + TileX;
+				const int GameTile = pCollision->GetTileIndex(Index);
+				const int FrontTile = pCollision->GetFrontTileIndex(Index);
+				return GameTile == TILE_FREEZE || GameTile == TILE_LFREEZE || FrontTile == TILE_FREEZE || FrontTile == TILE_LFREEZE;
+			};
+			auto IsDeepFreezeAt = [&](int TileX, int TileY) {
+				if(!IsInsideMap(TileX, TileY))
+					return false;
+				const int Index = TileY * MapWidth + TileX;
+				return pCollision->GetTileIndex(Index) == TILE_DFREEZE || pCollision->GetFrontTileIndex(Index) == TILE_DFREEZE;
+			};
+			auto IsTeleportAt = [&](int TileX, int TileY) {
+				if(!IsInsideMap(TileX, TileY) || !pTeleLayer)
+					return false;
+				const int TeleType = pTeleLayer[TileY * MapWidth + TileX].m_Type;
+				return TeleType == TILE_TELEIN ||
+					TeleType == TILE_TELEOUT ||
+					TeleType == TILE_TELEINEVIL ||
+					TeleType == TILE_TELEINWEAPON ||
+					TeleType == TILE_TELEINHOOK ||
+					TeleType == TILE_TELECHECK ||
+					TeleType == TILE_TELECHECKOUT ||
+					TeleType == TILE_TELECHECKIN ||
+					TeleType == TILE_TELECHECKINEVIL;
+			};
+			auto AddExposedEdges = [](std::vector<IGraphics::CLineItem> &vEdges, int TileX, int TileY, bool Top, bool Right, bool Bottom, bool Left) {
+				const float X0 = TileX * 32.0f;
+				const float Y0 = TileY * 32.0f;
+				const float X1 = (TileX + 1) * 32.0f;
+				const float Y1 = (TileY + 1) * 32.0f;
+				const float Overlap = 1.6f;
+				if(Top)
+					vEdges.emplace_back(vec2(X0 - Overlap, Y0), vec2(X1 + Overlap, Y0));
+				if(Right)
+					vEdges.emplace_back(vec2(X1, Y0 - Overlap), vec2(X1, Y1 + Overlap));
+				if(Bottom)
+					vEdges.emplace_back(vec2(X1 + Overlap, Y1), vec2(X0 - Overlap, Y1));
+				if(Left)
+					vEdges.emplace_back(vec2(X0, Y1 + Overlap), vec2(X0, Y0 - Overlap));
 			};
 
 			for(int TileY = MinTileY; TileY <= MaxTileY; ++TileY)
 			{
 				for(int TileX = MinTileX; TileX <= MaxTileX; ++TileX)
 				{
-					const int Index = TileY * MapWidth + TileX;
-					const int GameTile = pCollision->GetTileIndex(Index);
-					const int FrontTile = pCollision->GetFrontTileIndex(Index);
-
-					if(g_Config.m_ClS1ndromVisualFreezeTiles &&
-						(GameTile == TILE_FREEZE || GameTile == TILE_LFREEZE || FrontTile == TILE_FREEZE || FrontTile == TILE_LFREEZE))
-						AddTileOutline(vFreezeTileLines, TileX, TileY);
-
-					if(g_Config.m_ClS1ndromVisualDeepFreezeTiles &&
-						(GameTile == TILE_DFREEZE || FrontTile == TILE_DFREEZE))
-						AddTileOutline(vDeepFreezeTileLines, TileX, TileY);
-
-					if(g_Config.m_ClS1ndromVisualTeleportTiles && pTeleLayer)
+					if(g_Config.m_ClS1ndromVisualFreezeTiles && IsFreezeAt(TileX, TileY))
 					{
-						const int TeleType = pTeleLayer[Index].m_Type;
-						const bool IsTeleportTile =
-							TeleType == TILE_TELEIN ||
-							TeleType == TILE_TELEOUT ||
-							TeleType == TILE_TELEINEVIL ||
-							TeleType == TILE_TELEINWEAPON ||
-							TeleType == TILE_TELEINHOOK ||
-							TeleType == TILE_TELECHECK ||
-							TeleType == TILE_TELECHECKOUT ||
-							TeleType == TILE_TELECHECKIN ||
-							TeleType == TILE_TELECHECKINEVIL;
-						if(IsTeleportTile)
-							AddTileOutline(vTeleportTileLines, TileX, TileY);
+						AddExposedEdges(vFreezeEdges, TileX, TileY,
+							!IsFreezeAt(TileX, TileY - 1),
+							!IsFreezeAt(TileX + 1, TileY),
+							!IsFreezeAt(TileX, TileY + 1),
+							!IsFreezeAt(TileX - 1, TileY));
+					}
+					if(g_Config.m_ClS1ndromVisualDeepFreezeTiles && IsDeepFreezeAt(TileX, TileY))
+					{
+						AddExposedEdges(vDeepFreezeEdges, TileX, TileY,
+							!IsDeepFreezeAt(TileX, TileY - 1),
+							!IsDeepFreezeAt(TileX + 1, TileY),
+							!IsDeepFreezeAt(TileX, TileY + 1),
+							!IsDeepFreezeAt(TileX - 1, TileY));
+					}
+					if(g_Config.m_ClS1ndromVisualTeleportTiles && IsTeleportAt(TileX, TileY))
+					{
+						AddExposedEdges(vTeleportEdges, TileX, TileY,
+							!IsTeleportAt(TileX, TileY - 1),
+							!IsTeleportAt(TileX + 1, TileY),
+							!IsTeleportAt(TileX, TileY + 1),
+							!IsTeleportAt(TileX - 1, TileY));
 					}
 				}
 			}
@@ -119,9 +148,12 @@ $tileRender = @'
 			const ColorRGBA FreezeTileColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeTilesColor));
 			const ColorRGBA DeepFreezeTileColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualDeepFreezeTilesColor));
 			const ColorRGBA TeleportTileColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualTeleportTilesColor));
-			DrawThickSegments(vFreezeTileLines.data(), (int)vFreezeTileLines.size(), 3.0f, FreezeTileColor.WithAlpha(0.96f));
-			DrawThickSegments(vDeepFreezeTileLines.data(), (int)vDeepFreezeTileLines.size(), 3.0f, DeepFreezeTileColor.WithAlpha(0.96f));
-			DrawThickSegments(vTeleportTileLines.data(), (int)vTeleportTileLines.size(), 3.0f, TeleportTileColor.WithAlpha(0.96f));
+			DrawThickSegments(vFreezeEdges.data(), (int)vFreezeEdges.size(), 8.0f, FreezeTileColor.WithAlpha(0.20f));
+			DrawThickSegments(vFreezeEdges.data(), (int)vFreezeEdges.size(), 4.0f, FreezeTileColor.WithAlpha(0.96f));
+			DrawThickSegments(vDeepFreezeEdges.data(), (int)vDeepFreezeEdges.size(), 8.0f, DeepFreezeTileColor.WithAlpha(0.20f));
+			DrawThickSegments(vDeepFreezeEdges.data(), (int)vDeepFreezeEdges.size(), 4.0f, DeepFreezeTileColor.WithAlpha(0.96f));
+			DrawThickSegments(vTeleportEdges.data(), (int)vTeleportEdges.size(), 8.0f, TeleportTileColor.WithAlpha(0.20f));
+			DrawThickSegments(vTeleportEdges.data(), (int)vTeleportEdges.size(), 4.0f, TeleportTileColor.WithAlpha(0.96f));
 		}
 '@
 
@@ -205,17 +237,17 @@ $newPlayerAndTilePages = @'
 		}
 		else
 		{
-			Ui()->DoLabel_AutoLineSize(Localize("Each tile type has its own switch and editable outline color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze outline", "Outline normal freeze and live-freeze tiles");
-			DrawVisualColor(6, "Freeze color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze outline", "Outline deep-freeze tiles");
-			DrawVisualColor(7, "Deep freeze color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport outline", "Outline teleport entrances, exits and checkpoints");
-			DrawVisualColor(8, "Teleport color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
+			Ui()->DoLabel_AutoLineSize(Localize("Each zone type has its own switch and editable edge-stripe color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze edge stripe", "Mark only the outer boundary of connected freeze and live-freeze zones");
+			DrawVisualColor(6, "Freeze stripe color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze edge stripe", "Mark only the outer boundary of connected deep-freeze zones");
+			DrawVisualColor(7, "Deep freeze stripe color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport edge stripe", "Mark only the outer boundary of connected teleport zones");
+			DrawVisualColor(8, "Teleport stripe color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
 		}
 '@
 $ui = Replace-Once $ui $oldPlayerPage $newPlayerAndTilePages "Player colors Visuals page"
 Write-Utf8 $SettingsCpp $ui
 
-Write-Host "Added configurable outlines for freeze, deep-freeze and teleport map tiles."
-Write-Host "Added a dedicated Tiles page with separate switches and color pickers."
+Write-Host "Added clean outer-edge stripes for connected freeze, deep-freeze and teleport zones; internal tile grids are not drawn."
+Write-Host "Added a dedicated Tiles page with separate switches and color pickers for each zone-edge stripe."

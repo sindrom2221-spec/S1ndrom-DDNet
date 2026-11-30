@@ -58,7 +58,7 @@ $players = Replace-Once $players $oldGuard $newGuard "visual guard with freeze l
 # Independent animation layers. Transient effects use the same local freeze-entry
 # timestamp as the lightning bolt; aura and shell exist only while locally frozen.
 $freezeEffects = @'
-// S1ndrom independently selectable freeze effects.
+// S1ndrom independent freeze effects with animated, irregular geometry.
 		const double FreezeFxAge = s_S1ndromFreezeLightningStart >= 0.0 ? Client()->LocalTime() - s_S1ndromFreezeLightningStart : -1.0;
 		const float FreezeFxDuration = std::max(g_Config.m_ClS1ndromVisualFreezeLightningDuration / 1000.0f, 0.15f);
 		const bool FreezeFxEntryActive = S1ndromLocalClientId >= 0 && FreezeFxAge >= 0.0 && FreezeFxAge <= FreezeFxDuration;
@@ -73,68 +73,89 @@ $freezeEffects = @'
 				if(g_Config.m_ClS1ndromVisualFreezeShards)
 				{
 					const ColorRGBA ShardColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeShardsColor));
-					IGraphics::CLineItem Shards[18];
-					for(int Shard = 0; Shard < 6; ++Shard)
+					constexpr int ShardCount = 8;
+					IGraphics::CLineItem Shards[ShardCount * 3];
+					for(int Shard = 0; Shard < ShardCount; ++Shard)
 					{
-						const float Angle = (2.0f * pi * (float)Shard / 6.0f) - pi / 2.0f;
-						const vec2 Direction = vec2(std::cos(Angle), std::sin(Angle));
+						const float Angle = 2.0f * pi * (float)Shard / (float)ShardCount + 0.17f * std::sin(FreezeFxAge * 19.0f + Shard * 2.4f);
+						const vec2 Direction(std::cos(Angle), std::sin(Angle));
 						const vec2 Side(-Direction.y, Direction.x);
-						const float Travel = FreezeFxProgress * (25.0f + (float)(Shard % 3) * 7.0f);
-						const vec2 Center = FreezeFxPos + Direction * (24.0f + Travel);
-						const vec2 Tip = Center + Direction * (9.0f + (float)(Shard % 2) * 4.0f);
-						const vec2 Left = Center - Direction * 5.0f + Side * 4.5f;
-						const vec2 Right = Center - Direction * 5.0f - Side * 4.5f;
+						const float Travel = FreezeFxProgress * (18.0f + (float)((Shard * 7) % 5) * 7.0f);
+						const float Drop = FreezeFxProgress * FreezeFxProgress * (12.0f + (float)(Shard % 3) * 8.0f);
+						const vec2 Center = FreezeFxPos + Direction * (10.0f + Travel) + vec2(0.0f, Drop);
+						const float Rotation = FreezeFxProgress * (Shard % 2 == 0 ? 2.4f : -2.0f);
+						const vec2 Axis = Direction * std::cos(Rotation) + Side * std::sin(Rotation);
+						const vec2 Normal(-Axis.y, Axis.x);
+						const float Length = 7.0f + (float)(Shard % 4) * 3.0f;
+						const float Width = 3.0f + (float)(Shard % 3);
+						const vec2 Tip = Center + Axis * Length;
+						const vec2 Left = Center - Axis * (Length * 0.48f) + Normal * Width;
+						const vec2 Right = Center - Axis * (Length * 0.48f) - Normal * Width;
 						Shards[Shard * 3] = IGraphics::CLineItem(Tip, Left);
 						Shards[Shard * 3 + 1] = IGraphics::CLineItem(Left, Right);
 						Shards[Shard * 3 + 2] = IGraphics::CLineItem(Right, Tip);
 					}
-					DrawThickSegments(Shards, 18, 5.0f, ShardColor.WithAlpha(FreezeFxFade * 0.22f));
-					DrawThickSegments(Shards, 18, 2.2f, ShardColor.WithAlpha(FreezeFxFade * 0.92f));
+					DrawThickSegments(Shards, ShardCount * 3, 7.0f, ShardColor.WithAlpha(FreezeFxFade * 0.16f));
+					DrawThickSegments(Shards, ShardCount * 3, 2.6f, ShardColor.WithAlpha(FreezeFxFade * 0.94f));
 				}
 
 				if(g_Config.m_ClS1ndromVisualFreezeCracks)
 				{
 					const ColorRGBA CrackColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeCracksColor));
+					std::vector<IGraphics::CLineItem> CrackLines;
+					CrackLines.reserve(40);
 					const vec2 Ground = FreezeFxPos + vec2(0.0f, 29.0f);
-					IGraphics::CLineItem Cracks[18] = {
-						IGraphics::CLineItem(Ground + vec2(-5.0f, 0.0f), Ground + vec2(-18.0f, 5.0f)),
-						IGraphics::CLineItem(Ground + vec2(-18.0f, 5.0f), Ground + vec2(-31.0f, 2.0f)),
-						IGraphics::CLineItem(Ground + vec2(-18.0f, 5.0f), Ground + vec2(-25.0f, 15.0f)),
-						IGraphics::CLineItem(Ground + vec2(5.0f, 0.0f), Ground + vec2(18.0f, 5.0f)),
-						IGraphics::CLineItem(Ground + vec2(18.0f, 5.0f), Ground + vec2(31.0f, 2.0f)),
-						IGraphics::CLineItem(Ground + vec2(18.0f, 5.0f), Ground + vec2(25.0f, 15.0f)),
-						IGraphics::CLineItem(Ground + vec2(0.0f, 1.0f), Ground + vec2(-2.0f, 12.0f)),
-						IGraphics::CLineItem(Ground + vec2(-2.0f, 12.0f), Ground + vec2(-10.0f, 19.0f)),
-						IGraphics::CLineItem(Ground + vec2(0.0f, 1.0f), Ground + vec2(3.0f, 11.0f)),
-						IGraphics::CLineItem(Ground + vec2(3.0f, 11.0f), Ground + vec2(12.0f, 18.0f)),
-						IGraphics::CLineItem(Ground + vec2(-31.0f, 2.0f), Ground + vec2(-38.0f, 7.0f)),
-						IGraphics::CLineItem(Ground + vec2(31.0f, 2.0f), Ground + vec2(38.0f, 7.0f)),
-						IGraphics::CLineItem(Ground + vec2(-25.0f, 15.0f), Ground + vec2(-34.0f, 18.0f)),
-						IGraphics::CLineItem(Ground + vec2(25.0f, 15.0f), Ground + vec2(34.0f, 18.0f)),
-						IGraphics::CLineItem(Ground + vec2(-10.0f, 19.0f), Ground + vec2(-15.0f, 26.0f)),
-						IGraphics::CLineItem(Ground + vec2(12.0f, 18.0f), Ground + vec2(17.0f, 25.0f)),
-						IGraphics::CLineItem(Ground + vec2(-5.0f, 0.0f), Ground + vec2(-12.0f, -3.0f)),
-						IGraphics::CLineItem(Ground + vec2(5.0f, 0.0f), Ground + vec2(12.0f, -3.0f))};
-					DrawThickSegments(Cracks, 18, 5.0f, CrackColor.WithAlpha(FreezeFxFade * 0.20f));
-					DrawThickSegments(Cracks, 18, 2.0f, CrackColor.WithAlpha(FreezeFxFade * 0.92f));
+					const float Spread = 0.35f + FreezeFxProgress * 0.65f;
+					for(int Arm = 0; Arm < 7; ++Arm)
+					{
+						const float Angle = 2.0f * pi * (float)Arm / 7.0f + 0.08f * std::sin(FreezeFxAge * 12.0f + Arm);
+						const vec2 Direction(std::cos(Angle), std::sin(Angle) * 0.54f);
+						const vec2 Side(-Direction.y, Direction.x);
+						const float Reach = (21.0f + (float)((Arm * 5) % 4) * 6.0f) * Spread;
+						const vec2 P0 = Ground;
+						const vec2 P1 = Ground + Direction * (Reach * 0.34f) + Side * (3.0f + (Arm % 3) * 1.7f) * Spread;
+						const vec2 P2 = Ground + Direction * (Reach * 0.70f) - Side * (4.0f + (Arm % 2) * 2.2f) * Spread;
+						const vec2 P3 = Ground + Direction * Reach + Side * (2.0f + (Arm % 4)) * Spread;
+						CrackLines.emplace_back(P0, P1);
+						CrackLines.emplace_back(P1, P2);
+						CrackLines.emplace_back(P2, P3);
+						if(Arm % 2 == 0)
+						{
+							const vec2 BranchTip = P1 + Side * (10.0f + (Arm % 3) * 3.0f) * Spread + Direction * (5.0f * Spread);
+							const vec2 BranchEnd = BranchTip + Direction * (7.0f * Spread) - Side * (3.0f * Spread);
+							CrackLines.emplace_back(P1, BranchTip);
+							CrackLines.emplace_back(BranchTip, BranchEnd);
+						}
+					}
+					DrawThickSegments(CrackLines.data(), (int)CrackLines.size(), 6.0f, CrackColor.WithAlpha(FreezeFxFade * 0.14f));
+					DrawThickSegments(CrackLines.data(), (int)CrackLines.size(), 2.2f, CrackColor.WithAlpha(FreezeFxFade * 0.88f));
 				}
 
 				if(g_Config.m_ClS1ndromVisualFreezeWave)
 				{
 					const ColorRGBA WaveColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeWaveColor));
-					constexpr int WaveSegments = 48;
+					constexpr int WaveSegments = 56;
 					IGraphics::CLineItem Wave[WaveSegments];
-					const float Radius = 10.0f + FreezeFxProgress * 78.0f;
+					IGraphics::CLineItem WaveTrail[WaveSegments];
+					const vec2 WaveCenter = FreezeFxPos + vec2(0.0f, 27.0f);
+					const float RadiusX = 12.0f + FreezeFxProgress * 92.0f;
+					const float RadiusY = 3.0f + FreezeFxProgress * 17.0f;
 					for(int Segment = 0; Segment < WaveSegments; ++Segment)
 					{
 						const float AngleA = 2.0f * pi * (float)Segment / (float)WaveSegments;
 						const float AngleB = 2.0f * pi * (float)(Segment + 1) / (float)WaveSegments;
-						const vec2 From = FreezeFxPos + vec2(std::cos(AngleA), std::sin(AngleA)) * Radius;
-						const vec2 To = FreezeFxPos + vec2(std::cos(AngleB), std::sin(AngleB)) * Radius;
+						const float RoughA = 1.0f + 0.035f * std::sin(AngleA * 5.0f + 1.2f);
+						const float RoughB = 1.0f + 0.035f * std::sin(AngleB * 5.0f + 1.2f);
+						const vec2 From = WaveCenter + vec2(std::cos(AngleA) * RadiusX * RoughA, std::sin(AngleA) * RadiusY * RoughA);
+						const vec2 To = WaveCenter + vec2(std::cos(AngleB) * RadiusX * RoughB, std::sin(AngleB) * RadiusY * RoughB);
 						Wave[Segment] = IGraphics::CLineItem(From, To);
+						const vec2 TrailFrom = WaveCenter + vec2(std::cos(AngleA) * (RadiusX - 11.0f), std::sin(AngleA) * (RadiusY * 0.72f));
+						const vec2 TrailTo = WaveCenter + vec2(std::cos(AngleB) * (RadiusX - 11.0f), std::sin(AngleB) * (RadiusY * 0.72f));
+						WaveTrail[Segment] = IGraphics::CLineItem(TrailFrom, TrailTo);
 					}
-					DrawThickSegments(Wave, WaveSegments, 7.0f, WaveColor.WithAlpha(FreezeFxFade * 0.16f));
-					DrawThickSegments(Wave, WaveSegments, 2.5f, WaveColor.WithAlpha(FreezeFxFade * 0.88f));
+					DrawThickSegments(Wave, WaveSegments, 9.0f, WaveColor.WithAlpha(FreezeFxFade * 0.11f));
+					DrawThickSegments(Wave, WaveSegments, 3.0f, WaveColor.WithAlpha(FreezeFxFade * 0.84f));
+					DrawThickSegments(WaveTrail, WaveSegments, 1.6f, WaveColor.WithAlpha(FreezeFxFade * 0.38f));
 				}
 			}
 		}
@@ -148,43 +169,64 @@ $freezeEffects = @'
 				if(g_Config.m_ClS1ndromVisualFreezeAura)
 				{
 					const ColorRGBA AuraColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeAuraColor));
-					constexpr int AuraSegments = 48;
-					IGraphics::CLineItem Aura[AuraSegments];
-					for(int Segment = 0; Segment < AuraSegments; ++Segment)
+					IGraphics::CLineItem Aura[64];
+					int AuraCount = 0;
+					for(int Arc = 0; Arc < 6; ++Arc)
 					{
-						const float AngleA = 2.0f * pi * (float)Segment / (float)AuraSegments;
-						const float AngleB = 2.0f * pi * (float)(Segment + 1) / (float)AuraSegments;
-						const float RadiusA = 43.0f + 3.0f * std::sin(FrozenPhase * 8.0f + Segment * 1.7f);
-						const float RadiusB = 43.0f + 3.0f * std::sin(FrozenPhase * 8.0f + (Segment + 1) * 1.7f);
-						const vec2 From = FrozenFxPos + vec2(std::cos(AngleA), std::sin(AngleA)) * RadiusA;
-						const vec2 To = FrozenFxPos + vec2(std::cos(AngleB), std::sin(AngleB)) * RadiusB;
-						Aura[Segment] = IGraphics::CLineItem(From, To);
+						const float ArcStart = 2.0f * pi * (float)Arc / 6.0f;
+						for(int Segment = 0; Segment < 6; ++Segment)
+						{
+							const float T0 = (float)Segment / 6.0f;
+							const float T1 = (float)(Segment + 1) / 6.0f;
+							const float AngleA = ArcStart + T0 * (2.0f * pi / 6.0f) * 0.74f;
+							const float AngleB = ArcStart + T1 * (2.0f * pi / 6.0f) * 0.74f;
+							const float RadiusA = 43.0f + 3.8f * std::sin(FrozenPhase * 7.0f + AngleA * 5.0f) + 1.8f * std::sin(FrozenPhase * 17.0f + Arc);
+							const float RadiusB = 43.0f + 3.8f * std::sin(FrozenPhase * 7.0f + AngleB * 5.0f) + 1.8f * std::sin(FrozenPhase * 17.0f + Arc);
+							const vec2 From = FrozenFxPos + vec2(std::cos(AngleA) * RadiusA, std::sin(AngleA) * RadiusA * 0.86f);
+							const vec2 To = FrozenFxPos + vec2(std::cos(AngleB) * RadiusB, std::sin(AngleB) * RadiusB * 0.86f);
+							Aura[AuraCount++] = IGraphics::CLineItem(From, To);
+						}
+						const float BranchAngle = ArcStart + (2.0f * pi / 6.0f) * 0.39f;
+						const float BranchRadius = 45.0f + 2.0f * std::sin(FrozenPhase * 14.0f + Arc);
+						const vec2 BranchRoot = FrozenFxPos + vec2(std::cos(BranchAngle), std::sin(BranchAngle) * 0.86f) * BranchRadius;
+						const vec2 BranchMid = BranchRoot + vec2(std::cos(BranchAngle + 0.8f), std::sin(BranchAngle + 0.8f)) * 7.0f;
+						const vec2 BranchTip = BranchMid + vec2(std::cos(BranchAngle - 0.9f), std::sin(BranchAngle - 0.9f)) * 6.0f;
+						Aura[AuraCount++] = IGraphics::CLineItem(BranchRoot, BranchMid);
+						Aura[AuraCount++] = IGraphics::CLineItem(BranchMid, BranchTip);
 					}
-					DrawThickSegments(Aura, AuraSegments, 8.0f, AuraColor.WithAlpha(0.16f));
-					DrawThickSegments(Aura, AuraSegments, 2.5f, AuraColor.WithAlpha(0.82f));
+					const float Flicker = 0.72f + 0.28f * std::sin(FrozenPhase * 28.0f);
+					DrawThickSegments(Aura, AuraCount, 9.0f, AuraColor.WithAlpha(0.12f * Flicker));
+					DrawThickSegments(Aura, AuraCount, 2.6f, AuraColor.WithAlpha(0.86f * Flicker));
 				}
 
 				if(g_Config.m_ClS1ndromVisualFreezeShell)
 				{
 					const ColorRGBA ShellColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeShellColor));
+					const float Breath = 1.0f + 0.018f * std::sin(FrozenPhase * 2.6f);
 					const vec2 P[8] = {
-						FrozenFxPos + vec2(-17.0f, -42.0f),
-						FrozenFxPos + vec2(17.0f, -42.0f),
-						FrozenFxPos + vec2(31.0f, -19.0f),
-						FrozenFxPos + vec2(29.0f, 21.0f),
-						FrozenFxPos + vec2(13.0f, 42.0f),
-						FrozenFxPos + vec2(-13.0f, 42.0f),
-						FrozenFxPos + vec2(-29.0f, 21.0f),
-						FrozenFxPos + vec2(-31.0f, -19.0f)};
-					IGraphics::CLineItem Shell[12];
+						FrozenFxPos + vec2(-18.0f, -44.0f) * Breath,
+						FrozenFxPos + vec2(15.0f, -43.0f) * Breath,
+						FrozenFxPos + vec2(31.0f, -18.0f) * Breath,
+						FrozenFxPos + vec2(28.0f, 22.0f) * Breath,
+						FrozenFxPos + vec2(11.0f, 43.0f) * Breath,
+						FrozenFxPos + vec2(-15.0f, 41.0f) * Breath,
+						FrozenFxPos + vec2(-30.0f, 19.0f) * Breath,
+						FrozenFxPos + vec2(-32.0f, -20.0f) * Breath};
+					IGraphics::CLineItem Shell[16];
+					int ShellCount = 0;
 					for(int Corner = 0; Corner < 8; ++Corner)
-						Shell[Corner] = IGraphics::CLineItem(P[Corner], P[(Corner + 1) % 8]);
-					Shell[8] = IGraphics::CLineItem(P[0], P[4]);
-					Shell[9] = IGraphics::CLineItem(P[2], P[6]);
-					Shell[10] = IGraphics::CLineItem(P[1], P[5]);
-					Shell[11] = IGraphics::CLineItem(P[3], P[7]);
-					DrawThickSegments(Shell, 12, 6.0f, ShellColor.WithAlpha(0.15f));
-					DrawThickSegments(Shell, 12, 1.8f, ShellColor.WithAlpha(0.80f));
+						Shell[ShellCount++] = IGraphics::CLineItem(P[Corner], P[(Corner + 1) % 8]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[0], P[4]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[2], P[6]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[1], P[5]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[3], P[7]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[1], FrozenFxPos + vec2(0.0f, -2.0f));
+					Shell[ShellCount++] = IGraphics::CLineItem(P[5], FrozenFxPos + vec2(0.0f, -2.0f));
+					Shell[ShellCount++] = IGraphics::CLineItem(P[3], FrozenFxPos + vec2(0.0f, -2.0f));
+					Shell[ShellCount++] = IGraphics::CLineItem(P[7], FrozenFxPos + vec2(0.0f, -2.0f));
+					const float ShellShimmer = 0.72f + 0.28f * std::sin(FrozenPhase * 3.8f);
+					DrawThickSegments(Shell, ShellCount, 7.0f, ShellColor.WithAlpha(0.12f * ShellShimmer));
+					DrawThickSegments(Shell, ShellCount, 1.9f, ShellColor.WithAlpha(0.82f * ShellShimmer));
 				}
 			}
 		}
@@ -219,7 +261,7 @@ $oldHookChain = @'
 	Graphics()->RenderQuadContainerAsSpriteMultiple(m_WeaponEmoteQuadContainerIndex, QuadOffset, HookChainCount, s_aHookChainRenderInfo);
 '@
 $newHookChain = @'
-	// render chain (classic DDNet chain or a custom S1ndrom visual)
+	// render chain: classic DDNet sprites, animated lightning, or a twisting vine.
 	++QuadOffset;
 	if(g_Config.m_ClS1ndromHookFxStyle == 0)
 	{
@@ -269,66 +311,87 @@ $newHookChain = @'
 			Graphics()->QuadsEnd();
 		};
 
-		const int HookSteps = std::clamp((int)(d / 18.0f), 3, 240);
+		const int HookSteps = std::clamp((int)(d / 14.0f), 4, 280);
 		std::vector<vec2> vHookPoints;
+		std::vector<vec2> vVineSecondPoints;
 		std::vector<IGraphics::CLineItem> vHookMain;
+		std::vector<IGraphics::CLineItem> vVineSecond;
 		std::vector<IGraphics::CLineItem> vHookDetails;
 		vHookPoints.reserve(HookSteps + 1);
+		vVineSecondPoints.reserve(HookSteps + 1);
 		vHookMain.reserve(HookSteps);
-		vHookDetails.reserve(HookSteps / 2 + 8);
+		vVineSecond.reserve(HookSteps);
+		vHookDetails.reserve(HookSteps / 2 + 12);
 
 		for(int Step = 0; Step <= HookSteps; ++Step)
 		{
 			const float T = (float)Step / (float)HookSteps;
+			const float Envelope = std::sin(pi * T);
 			float Offset = 0.0f;
-			if(g_Config.m_ClS1ndromHookFxStyle == 1 && Step > 0 && Step < HookSteps)
+			float SecondOffset = 0.0f;
+			if(g_Config.m_ClS1ndromHookFxStyle == 1)
 			{
-				const float Sign = (Step % 2 == 0) ? -1.0f : 1.0f;
-				Offset = Sign * (5.0f + 2.5f * std::sin(HookPhase * 34.0f + Step * 2.1f));
+				const float Jagged =
+					std::sin(HookPhase * 29.0f + Step * 2.8f) * 5.0f +
+					std::sin(HookPhase * 13.0f - Step * 4.5f) * 3.0f;
+				const float Alternating = (Step % 2 == 0 ? -1.0f : 1.0f) * (4.0f + 2.0f * std::sin(HookPhase * 37.0f + Step));
+				Offset = Envelope * (Jagged + Alternating);
 			}
 			else if(g_Config.m_ClS1ndromHookFxStyle == 2)
 			{
-				Offset = std::sin(T * 14.0f + HookPhase * 2.4f) * 8.0f * std::sin(pi * T);
+				Offset = Envelope * (std::sin(T * 8.5f + HookPhase * 2.0f) * 8.0f + std::sin(T * 16.0f - HookPhase * 1.4f) * 2.5f);
+				SecondOffset = Envelope * (std::sin(T * 8.5f + HookPhase * 2.0f + pi) * 8.0f + std::sin(T * 15.0f + HookPhase * 1.7f) * 2.5f);
 			}
-			vHookPoints.emplace_back(HookPos + Dir * (d * T) + Perp * Offset);
+
+			const vec2 Base = HookPos + Dir * (d * T);
+			vHookPoints.emplace_back(Base + Perp * Offset);
+			if(g_Config.m_ClS1ndromHookFxStyle == 2)
+				vVineSecondPoints.emplace_back(Base + Perp * (SecondOffset + 3.5f));
 			if(Step > 0)
+			{
 				vHookMain.emplace_back(vHookPoints[Step - 1], vHookPoints[Step]);
+				if(g_Config.m_ClS1ndromHookFxStyle == 2)
+					vVineSecond.emplace_back(vVineSecondPoints[Step - 1], vVineSecondPoints[Step]);
+			}
 		}
 
 		if(g_Config.m_ClS1ndromHookFxStyle == 1)
 		{
-			for(int Step = 3; Step < HookSteps; Step += 4)
+			for(int Step = 3; Step < HookSteps - 2; Step += 5)
 			{
 				const float Side = (Step % 2 == 0) ? 1.0f : -1.0f;
 				const vec2 From = vHookPoints[Step];
-				const vec2 To = From + Perp * (Side * (8.0f + (Step % 3) * 2.0f)) + Dir * 5.0f;
-				vHookDetails.emplace_back(From, To);
+				const vec2 Fork = From + Perp * (Side * (7.0f + 3.0f * std::sin(HookPhase * 19.0f + Step))) + Dir * 4.0f;
+				const vec2 Tip = Fork + Perp * (Side * (6.0f + 2.0f * std::sin(HookPhase * 31.0f + Step))) + Dir * 7.0f;
+				vHookDetails.emplace_back(From, Fork);
+				vHookDetails.emplace_back(Fork, Tip);
 			}
-			DrawHookSegments(vHookMain, HookWidth + 8.0f, HookColor.WithAlpha(HookAlpha * 0.18f));
-			DrawHookSegments(vHookMain, HookWidth + 3.0f, HookColor.WithAlpha(HookAlpha * 0.48f));
-			DrawHookSegments(vHookDetails, 2.0f, HookColor.WithAlpha(HookAlpha * 0.78f));
+			DrawHookSegments(vHookMain, HookWidth + 13.0f, HookColor.WithAlpha(HookAlpha * 0.12f));
+			DrawHookSegments(vHookMain, HookWidth + 6.0f, HookColor.WithAlpha(HookAlpha * 0.26f));
+			DrawHookSegments(vHookDetails, 3.2f, HookColor.WithAlpha(HookAlpha * 0.74f));
 			DrawHookSegments(vHookMain, HookWidth, HookColor.WithAlpha(HookAlpha));
-			DrawHookSegments(vHookMain, std::max(1.0f, HookWidth * 0.38f), ColorRGBA(0.86f, 0.97f, 1.0f, HookAlpha * 0.95f));
+			DrawHookSegments(vHookMain, std::max(1.0f, HookWidth * 0.34f), ColorRGBA(0.90f, 0.98f, 1.0f, HookAlpha * 0.96f));
 		}
 		else
 		{
-			for(int Step = 4; Step < HookSteps - 2; Step += 6)
+			for(int Step = 4; Step < HookSteps - 3; Step += 5)
 			{
-				const float Side = (Step / 6 % 2 == 0) ? 1.0f : -1.0f;
+				const float Side = (Step / 5 % 2 == 0) ? 1.0f : -1.0f;
 				const vec2 Center = vHookPoints[Step];
-				const vec2 LeafBase = Center + Perp * (Side * 2.0f);
-				const vec2 LeafTip = Center + Perp * (Side * (12.0f + (Step % 3) * 2.0f)) + Dir * 5.0f;
-				const vec2 LeafBack = Center + Perp * (Side * 5.0f) - Dir * 3.0f;
-				vHookDetails.emplace_back(LeafBase, LeafTip);
+				const vec2 LeafRoot = Center + Perp * (Side * 2.0f);
+				const vec2 LeafTip = Center + Perp * (Side * (13.0f + (Step % 4) * 1.4f)) + Dir * 5.0f;
+				const vec2 LeafBack = Center + Perp * (Side * 5.0f) + Dir * 2.5f;
+				vHookDetails.emplace_back(LeafRoot, LeafTip);
 				vHookDetails.emplace_back(LeafTip, LeafBack);
-				vHookDetails.emplace_back(LeafBack, LeafBase);
-				const vec2 Tendril = Center + Dir * 5.0f - Perp * (Side * 4.0f);
-				vHookDetails.emplace_back(Center, Tendril);
+				vHookDetails.emplace_back(LeafBack, LeafRoot);
+				vHookDetails.emplace_back(Center, Center - Perp * (Side * 5.0f) - Dir * 3.0f);
 			}
-			DrawHookSegments(vHookMain, HookWidth + 7.0f, HookColor.WithAlpha(HookAlpha * 0.15f));
-			DrawHookSegments(vHookMain, HookWidth + 2.0f, HookColor.WithAlpha(HookAlpha * 0.36f));
-			DrawHookSegments(vHookDetails, std::max(1.0f, HookWidth * 0.55f), ColorRGBA(0.50f, 1.0f, 0.38f, HookAlpha * 0.92f));
+			const ColorRGBA LeafColor(0.44f, 0.94f, 0.34f, HookAlpha * 0.90f);
+			DrawHookSegments(vHookMain, HookWidth + 9.0f, HookColor.WithAlpha(HookAlpha * 0.10f));
+			DrawHookSegments(vVineSecond, HookWidth + 3.0f, HookColor.WithAlpha(HookAlpha * 0.20f));
 			DrawHookSegments(vHookMain, HookWidth, HookColor.WithAlpha(HookAlpha));
+			DrawHookSegments(vVineSecond, std::max(1.2f, HookWidth * 0.62f), HookColor.WithAlpha(HookAlpha * 0.82f));
+			DrawHookSegments(vHookDetails, std::max(1.2f, HookWidth * 0.58f), LeafColor);
 		}
 	}
 '@
@@ -337,7 +400,7 @@ Write-Utf8 $PlayersCpp $players
 
 # Expand Visuals with a Freeze FX effects/colors subpage and a Hook FX page.
 $ui = Read-Utf8 $SettingsCpp
-$ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[6];" ("static CButtonContainer s_aVisualTabs[7];" + $NL + $Tab + "static int s_FreezeFxSubTab = 0;" + $NL + $Tab + "static CButtonContainer s_aFreezeFxTabs[2];") "six Visuals sub-tabs"
+$ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[6];" ("static CButtonContainer s_aVisualTabs[7];" + $NL + $Tab + "static int s_FreezeFxSubTab = 0;" + $NL + $Tab + "static CButtonContainer s_aFreezeFxTabs[2];" + $NL + $Tab + "static CButtonContainer s_aHookFxStyles[3];") "six Visuals sub-tabs"
 $ui = Replace-Once $ui "static CButtonContainer s_aVisualColorPickers[10];" "static CButtonContainer s_aVisualColorPickers[16];" "ten Visuals color pickers"
 
 $oldTabs = @'
@@ -430,8 +493,16 @@ $newFreezeAndHookPages = @'
 		}
 		else
 		{
-			Ui()->DoLabel_AutoLineSize(Localize("Replace the classic chain with a custom visual. The hook head and hook physics stay unchanged."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
-			DrawSlider(&g_Config.m_ClS1ndromHookFxStyle, "Hook style (0 classic / 1 lightning / 2 vine)", 0, 2, "");
+			Ui()->DoLabel_AutoLineSize(Localize("Choose one hook chain style. The hook head and gameplay physics stay unchanged."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			MainView.HSplitTop(28.0f, &TabRow, &MainView);
+			TabRow.VSplitLeft(TabRow.w / 3.0f, &TabButton, &TabRow);
+			if(DoButton_MenuTab(&s_aHookFxStyles[0], Localize("Classic"), g_Config.m_ClS1ndromHookFxStyle == 0, &TabButton, IGraphics::CORNER_L))
+				g_Config.m_ClS1ndromHookFxStyle = 0;
+			TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
+			if(DoButton_MenuTab(&s_aHookFxStyles[1], Localize("Lightning"), g_Config.m_ClS1ndromHookFxStyle == 1, &TabButton, IGraphics::CORNER_NONE))
+				g_Config.m_ClS1ndromHookFxStyle = 1;
+			if(DoButton_MenuTab(&s_aHookFxStyles[2], Localize("Vine"), g_Config.m_ClS1ndromHookFxStyle == 2, &TabRow, IGraphics::CORNER_R))
+				g_Config.m_ClS1ndromHookFxStyle = 2;
 			DrawVisualColor(15, "Hook color", &g_Config.m_ClS1ndromHookFxColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
 			DrawSlider(&g_Config.m_ClS1ndromHookFxThickness, "Hook thickness", 1, 12, "px");
 			DrawSlider(&g_Config.m_ClS1ndromHookFxOpacity, "Hook opacity", 10, 100, "%");
