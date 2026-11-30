@@ -30,11 +30,11 @@ $config = Read-Utf8 $ConfigPath
 $configAnchor = 'MACRO_CONFIG_COL(ClS1ndromVisualFoesColor, cl_s1ndrom_visual_foes_color, 16580495, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Dedicated marked foes visual color")'
 $configExtra = @'
 MACRO_CONFIG_INT(ClS1ndromVisualFreezeTiles, cl_s1ndrom_visual_freeze_tiles, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Outline freeze and live-freeze map tiles")
-MACRO_CONFIG_COL(ClS1ndromVisualFreezeTilesColor, cl_s1ndrom_visual_freeze_tiles_color, 8781702, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Freeze tile outline color")
+MACRO_CONFIG_COL(ClS1ndromVisualFreezeTilesColor, cl_s1ndrom_visual_freeze_tiles_color, 8781702, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Freeze zone edge stripe color")
 MACRO_CONFIG_INT(ClS1ndromVisualDeepFreezeTiles, cl_s1ndrom_visual_deep_freeze_tiles, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Outline deep-freeze map tiles")
-MACRO_CONFIG_COL(ClS1ndromVisualDeepFreezeTilesColor, cl_s1ndrom_visual_deep_freeze_tiles_color, 12910492, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Deep-freeze tile outline color")
+MACRO_CONFIG_COL(ClS1ndromVisualDeepFreezeTilesColor, cl_s1ndrom_visual_deep_freeze_tiles_color, 12910492, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Deep-freeze zone edge stripe color")
 MACRO_CONFIG_INT(ClS1ndromVisualTeleportTiles, cl_s1ndrom_visual_teleport_tiles, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Outline teleport map tiles")
-MACRO_CONFIG_COL(ClS1ndromVisualTeleportTilesColor, cl_s1ndrom_visual_teleport_tiles_color, 15466403, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Teleport tile outline color")
+MACRO_CONFIG_COL(ClS1ndromVisualTeleportTilesColor, cl_s1ndrom_visual_teleport_tiles_color, 15466403, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Teleport zone edge stripe color")
 '@
 if(-not $config.Contains("ClS1ndromVisualFreezeTilesColor")) {
     $config = Replace-Once $config $configAnchor ($configAnchor + $NL + $configExtra.TrimEnd()) "S1ndrom player color config anchor"
