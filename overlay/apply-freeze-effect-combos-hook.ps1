@@ -400,7 +400,7 @@ Write-Utf8 $PlayersCpp $players
 
 # Expand Visuals with a Freeze FX effects/colors subpage and a Hook FX page.
 $ui = Read-Utf8 $SettingsCpp
-$ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[6];" ("static CButtonContainer s_aVisualTabs[7];" + $NL + $Tab + "static int s_FreezeFxSubTab = 0;" + $NL + $Tab + "static CButtonContainer s_aFreezeFxTabs[2];") "six Visuals sub-tabs"
+$ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[6];" ("static CButtonContainer s_aVisualTabs[7];" + $NL + $Tab + "static int s_FreezeFxSubTab = 0;" + $NL + $Tab + "static CButtonContainer s_aFreezeFxTabs[2];" + $NL + $Tab + "static CButtonContainer s_aHookFxStyles[3];") "six Visuals sub-tabs"
 $ui = Replace-Once $ui "static CButtonContainer s_aVisualColorPickers[10];" "static CButtonContainer s_aVisualColorPickers[16];" "ten Visuals color pickers"
 
 $oldTabs = @'
@@ -493,8 +493,16 @@ $newFreezeAndHookPages = @'
 		}
 		else
 		{
-			Ui()->DoLabel_AutoLineSize(Localize("Replace the classic chain with a custom visual. The hook head and hook physics stay unchanged."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
-			DrawSlider(&g_Config.m_ClS1ndromHookFxStyle, "Hook style (0 classic / 1 lightning / 2 vine)", 0, 2, "");
+			Ui()->DoLabel_AutoLineSize(Localize("Choose one hook chain style. The hook head and gameplay physics stay unchanged."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			MainView.HSplitTop(28.0f, &TabRow, &MainView);
+			TabRow.VSplitLeft(TabRow.w / 3.0f, &TabButton, &TabRow);
+			if(DoButton_MenuTab(&s_aHookFxStyles[0], Localize("Classic"), g_Config.m_ClS1ndromHookFxStyle == 0, &TabButton, IGraphics::CORNER_L))
+				g_Config.m_ClS1ndromHookFxStyle = 0;
+			TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
+			if(DoButton_MenuTab(&s_aHookFxStyles[1], Localize("Lightning"), g_Config.m_ClS1ndromHookFxStyle == 1, &TabButton, IGraphics::CORNER_NONE))
+				g_Config.m_ClS1ndromHookFxStyle = 1;
+			if(DoButton_MenuTab(&s_aHookFxStyles[2], Localize("Vine"), g_Config.m_ClS1ndromHookFxStyle == 2, &TabRow, IGraphics::CORNER_R))
+				g_Config.m_ClS1ndromHookFxStyle = 2;
 			DrawVisualColor(15, "Hook color", &g_Config.m_ClS1ndromHookFxColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
 			DrawSlider(&g_Config.m_ClS1ndromHookFxThickness, "Hook thickness", 1, 12, "px");
 			DrawSlider(&g_Config.m_ClS1ndromHookFxOpacity, "Hook opacity", 10, 100, "%");
