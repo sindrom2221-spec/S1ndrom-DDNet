@@ -261,7 +261,7 @@ $oldHookChain = @'
 	Graphics()->RenderQuadContainerAsSpriteMultiple(m_WeaponEmoteQuadContainerIndex, QuadOffset, HookChainCount, s_aHookChainRenderInfo);
 '@
 $newHookChain = @'
-	// render chain (classic DDNet chain or a custom S1ndrom visual)
+	// render chain: classic DDNet sprites, animated lightning, or a twisting vine.
 	++QuadOffset;
 	if(g_Config.m_ClS1ndromHookFxStyle == 0)
 	{
@@ -311,66 +311,87 @@ $newHookChain = @'
 			Graphics()->QuadsEnd();
 		};
 
-		const int HookSteps = std::clamp((int)(d / 18.0f), 3, 240);
+		const int HookSteps = std::clamp((int)(d / 14.0f), 4, 280);
 		std::vector<vec2> vHookPoints;
+		std::vector<vec2> vVineSecondPoints;
 		std::vector<IGraphics::CLineItem> vHookMain;
+		std::vector<IGraphics::CLineItem> vVineSecond;
 		std::vector<IGraphics::CLineItem> vHookDetails;
 		vHookPoints.reserve(HookSteps + 1);
+		vVineSecondPoints.reserve(HookSteps + 1);
 		vHookMain.reserve(HookSteps);
-		vHookDetails.reserve(HookSteps / 2 + 8);
+		vVineSecond.reserve(HookSteps);
+		vHookDetails.reserve(HookSteps / 2 + 12);
 
 		for(int Step = 0; Step <= HookSteps; ++Step)
 		{
 			const float T = (float)Step / (float)HookSteps;
+			const float Envelope = std::sin(pi * T);
 			float Offset = 0.0f;
-			if(g_Config.m_ClS1ndromHookFxStyle == 1 && Step > 0 && Step < HookSteps)
+			float SecondOffset = 0.0f;
+			if(g_Config.m_ClS1ndromHookFxStyle == 1)
 			{
-				const float Sign = (Step % 2 == 0) ? -1.0f : 1.0f;
-				Offset = Sign * (5.0f + 2.5f * std::sin(HookPhase * 34.0f + Step * 2.1f));
+				const float Jagged =
+					std::sin(HookPhase * 29.0f + Step * 2.8f) * 5.0f +
+					std::sin(HookPhase * 13.0f - Step * 4.5f) * 3.0f;
+				const float Alternating = (Step % 2 == 0 ? -1.0f : 1.0f) * (4.0f + 2.0f * std::sin(HookPhase * 37.0f + Step));
+				Offset = Envelope * (Jagged + Alternating);
 			}
 			else if(g_Config.m_ClS1ndromHookFxStyle == 2)
 			{
-				Offset = std::sin(T * 14.0f + HookPhase * 2.4f) * 8.0f * std::sin(pi * T);
+				Offset = Envelope * (std::sin(T * 8.5f + HookPhase * 2.0f) * 8.0f + std::sin(T * 16.0f - HookPhase * 1.4f) * 2.5f);
+				SecondOffset = Envelope * (std::sin(T * 8.5f + HookPhase * 2.0f + pi) * 8.0f + std::sin(T * 15.0f + HookPhase * 1.7f) * 2.5f);
 			}
-			vHookPoints.emplace_back(HookPos + Dir * (d * T) + Perp * Offset);
+
+			const vec2 Base = HookPos + Dir * (d * T);
+			vHookPoints.emplace_back(Base + Perp * Offset);
+			if(g_Config.m_ClS1ndromHookFxStyle == 2)
+				vVineSecondPoints.emplace_back(Base + Perp * (SecondOffset + 3.5f));
 			if(Step > 0)
+			{
 				vHookMain.emplace_back(vHookPoints[Step - 1], vHookPoints[Step]);
+				if(g_Config.m_ClS1ndromHookFxStyle == 2)
+					vVineSecond.emplace_back(vVineSecondPoints[Step - 1], vVineSecondPoints[Step]);
+			}
 		}
 
 		if(g_Config.m_ClS1ndromHookFxStyle == 1)
 		{
-			for(int Step = 3; Step < HookSteps; Step += 4)
+			for(int Step = 3; Step < HookSteps - 2; Step += 5)
 			{
 				const float Side = (Step % 2 == 0) ? 1.0f : -1.0f;
 				const vec2 From = vHookPoints[Step];
-				const vec2 To = From + Perp * (Side * (8.0f + (Step % 3) * 2.0f)) + Dir * 5.0f;
-				vHookDetails.emplace_back(From, To);
+				const vec2 Fork = From + Perp * (Side * (7.0f + 3.0f * std::sin(HookPhase * 19.0f + Step))) + Dir * 4.0f;
+				const vec2 Tip = Fork + Perp * (Side * (6.0f + 2.0f * std::sin(HookPhase * 31.0f + Step))) + Dir * 7.0f;
+				vHookDetails.emplace_back(From, Fork);
+				vHookDetails.emplace_back(Fork, Tip);
 			}
-			DrawHookSegments(vHookMain, HookWidth + 8.0f, HookColor.WithAlpha(HookAlpha * 0.18f));
-			DrawHookSegments(vHookMain, HookWidth + 3.0f, HookColor.WithAlpha(HookAlpha * 0.48f));
-			DrawHookSegments(vHookDetails, 2.0f, HookColor.WithAlpha(HookAlpha * 0.78f));
+			DrawHookSegments(vHookMain, HookWidth + 13.0f, HookColor.WithAlpha(HookAlpha * 0.12f));
+			DrawHookSegments(vHookMain, HookWidth + 6.0f, HookColor.WithAlpha(HookAlpha * 0.26f));
+			DrawHookSegments(vHookDetails, 3.2f, HookColor.WithAlpha(HookAlpha * 0.74f));
 			DrawHookSegments(vHookMain, HookWidth, HookColor.WithAlpha(HookAlpha));
-			DrawHookSegments(vHookMain, std::max(1.0f, HookWidth * 0.38f), ColorRGBA(0.86f, 0.97f, 1.0f, HookAlpha * 0.95f));
+			DrawHookSegments(vHookMain, std::max(1.0f, HookWidth * 0.34f), ColorRGBA(0.90f, 0.98f, 1.0f, HookAlpha * 0.96f));
 		}
 		else
 		{
-			for(int Step = 4; Step < HookSteps - 2; Step += 6)
+			for(int Step = 4; Step < HookSteps - 3; Step += 5)
 			{
-				const float Side = (Step / 6 % 2 == 0) ? 1.0f : -1.0f;
+				const float Side = (Step / 5 % 2 == 0) ? 1.0f : -1.0f;
 				const vec2 Center = vHookPoints[Step];
-				const vec2 LeafBase = Center + Perp * (Side * 2.0f);
-				const vec2 LeafTip = Center + Perp * (Side * (12.0f + (Step % 3) * 2.0f)) + Dir * 5.0f;
-				const vec2 LeafBack = Center + Perp * (Side * 5.0f) - Dir * 3.0f;
-				vHookDetails.emplace_back(LeafBase, LeafTip);
+				const vec2 LeafRoot = Center + Perp * (Side * 2.0f);
+				const vec2 LeafTip = Center + Perp * (Side * (13.0f + (Step % 4) * 1.4f)) + Dir * 5.0f;
+				const vec2 LeafBack = Center + Perp * (Side * 5.0f) + Dir * 2.5f;
+				vHookDetails.emplace_back(LeafRoot, LeafTip);
 				vHookDetails.emplace_back(LeafTip, LeafBack);
-				vHookDetails.emplace_back(LeafBack, LeafBase);
-				const vec2 Tendril = Center + Dir * 5.0f - Perp * (Side * 4.0f);
-				vHookDetails.emplace_back(Center, Tendril);
+				vHookDetails.emplace_back(LeafBack, LeafRoot);
+				vHookDetails.emplace_back(Center, Center - Perp * (Side * 5.0f) - Dir * 3.0f);
 			}
-			DrawHookSegments(vHookMain, HookWidth + 7.0f, HookColor.WithAlpha(HookAlpha * 0.15f));
-			DrawHookSegments(vHookMain, HookWidth + 2.0f, HookColor.WithAlpha(HookAlpha * 0.36f));
-			DrawHookSegments(vHookDetails, std::max(1.0f, HookWidth * 0.55f), ColorRGBA(0.50f, 1.0f, 0.38f, HookAlpha * 0.92f));
+			const ColorRGBA LeafColor(0.44f, 0.94f, 0.34f, HookAlpha * 0.90f);
+			DrawHookSegments(vHookMain, HookWidth + 9.0f, HookColor.WithAlpha(HookAlpha * 0.10f));
+			DrawHookSegments(vHookSecond, HookWidth + 3.0f, HookColor.WithAlpha(HookAlpha * 0.20f));
 			DrawHookSegments(vHookMain, HookWidth, HookColor.WithAlpha(HookAlpha));
+			DrawHookSegments(vVineSecond, std::max(1.2f, HookWidth * 0.62f), HookColor.WithAlpha(HookAlpha * 0.82f));
+			DrawHookSegments(vHookDetails, std::max(1.2f, HookWidth * 0.58f), LeafColor);
 		}
 	}
 '@
