@@ -125,8 +125,13 @@ $tileRender = @'
 		}
 '@
 
+$visualStartMarker = "// S1ndrom neon visuals: configurable thick strokes, opacity and per-player colors."
+$visualStart = $players.IndexOf($visualStartMarker, [StringComparison]::Ordinal)
+if($visualStart -lt 0) {
+    throw "Could not find the current S1ndrom visual renderer."
+}
 $renderAnchor = $Tab + $Tab + "Graphics()->TextureClear();"
-$renderPosition = $players.IndexOf($renderAnchor, [StringComparison]::Ordinal)
+$renderPosition = $players.IndexOf($renderAnchor, $visualStart, [StringComparison]::Ordinal)
 if($renderPosition -lt 0) {
     throw "Could not find the S1ndrom render insertion point."
 }
