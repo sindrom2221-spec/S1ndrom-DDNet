@@ -121,6 +121,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-map-tile-highlights.ps1"
 
+      - name: Add configurable lightning effect when the local tee enters freeze
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-freeze-lightning.ps1"
+
       - name: Fix standard max calls for MSVC
         shell: pwsh
         run: |
