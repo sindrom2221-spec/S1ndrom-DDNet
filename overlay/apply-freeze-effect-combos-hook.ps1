@@ -58,7 +58,7 @@ $players = Replace-Once $players $oldGuard $newGuard "visual guard with freeze l
 # Independent animation layers. Transient effects use the same local freeze-entry
 # timestamp as the lightning bolt; aura and shell exist only while locally frozen.
 $freezeEffects = @'
-// S1ndrom independently selectable freeze effects.
+// S1ndrom independent freeze effects with animated, irregular geometry.
 		const double FreezeFxAge = s_S1ndromFreezeLightningStart >= 0.0 ? Client()->LocalTime() - s_S1ndromFreezeLightningStart : -1.0;
 		const float FreezeFxDuration = std::max(g_Config.m_ClS1ndromVisualFreezeLightningDuration / 1000.0f, 0.15f);
 		const bool FreezeFxEntryActive = S1ndromLocalClientId >= 0 && FreezeFxAge >= 0.0 && FreezeFxAge <= FreezeFxDuration;
@@ -73,68 +73,89 @@ $freezeEffects = @'
 				if(g_Config.m_ClS1ndromVisualFreezeShards)
 				{
 					const ColorRGBA ShardColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeShardsColor));
-					IGraphics::CLineItem Shards[18];
-					for(int Shard = 0; Shard < 6; ++Shard)
+					constexpr int ShardCount = 8;
+					IGraphics::CLineItem Shards[ShardCount * 3];
+					for(int Shard = 0; Shard < ShardCount; ++Shard)
 					{
-						const float Angle = (2.0f * pi * (float)Shard / 6.0f) - pi / 2.0f;
-						const vec2 Direction = vec2(std::cos(Angle), std::sin(Angle));
+						const float Angle = 2.0f * pi * (float)Shard / (float)ShardCount + 0.17f * std::sin(FreezeFxAge * 19.0f + Shard * 2.4f);
+						const vec2 Direction(std::cos(Angle), std::sin(Angle));
 						const vec2 Side(-Direction.y, Direction.x);
-						const float Travel = FreezeFxProgress * (25.0f + (float)(Shard % 3) * 7.0f);
-						const vec2 Center = FreezeFxPos + Direction * (24.0f + Travel);
-						const vec2 Tip = Center + Direction * (9.0f + (float)(Shard % 2) * 4.0f);
-						const vec2 Left = Center - Direction * 5.0f + Side * 4.5f;
-						const vec2 Right = Center - Direction * 5.0f - Side * 4.5f;
+						const float Travel = FreezeFxProgress * (18.0f + (float)((Shard * 7) % 5) * 7.0f);
+						const float Drop = FreezeFxProgress * FreezeFxProgress * (12.0f + (float)(Shard % 3) * 8.0f);
+						const vec2 Center = FreezeFxPos + Direction * (10.0f + Travel) + vec2(0.0f, Drop);
+						const float Rotation = FreezeFxProgress * (Shard % 2 == 0 ? 2.4f : -2.0f);
+						const vec2 Axis = Direction * std::cos(Rotation) + Side * std::sin(Rotation);
+						const vec2 Normal(-Axis.y, Axis.x);
+						const float Length = 7.0f + (float)(Shard % 4) * 3.0f;
+						const float Width = 3.0f + (float)(Shard % 3);
+						const vec2 Tip = Center + Axis * Length;
+						const vec2 Left = Center - Axis * (Length * 0.48f) + Normal * Width;
+						const vec2 Right = Center - Axis * (Length * 0.48f) - Normal * Width;
 						Shards[Shard * 3] = IGraphics::CLineItem(Tip, Left);
 						Shards[Shard * 3 + 1] = IGraphics::CLineItem(Left, Right);
 						Shards[Shard * 3 + 2] = IGraphics::CLineItem(Right, Tip);
 					}
-					DrawThickSegments(Shards, 18, 5.0f, ShardColor.WithAlpha(FreezeFxFade * 0.22f));
-					DrawThickSegments(Shards, 18, 2.2f, ShardColor.WithAlpha(FreezeFxFade * 0.92f));
+					DrawThickSegments(Shards, ShardCount * 3, 7.0f, ShardColor.WithAlpha(FreezeFxFade * 0.16f));
+					DrawThickSegments(Shards, ShardCount * 3, 2.6f, ShardColor.WithAlpha(FreezeFxFade * 0.94f));
 				}
 
 				if(g_Config.m_ClS1ndromVisualFreezeCracks)
 				{
 					const ColorRGBA CrackColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeCracksColor));
+					std::vector<IGraphics::CLineItem> CrackLines;
+					CrackLines.reserve(40);
 					const vec2 Ground = FreezeFxPos + vec2(0.0f, 29.0f);
-					IGraphics::CLineItem Cracks[18] = {
-						IGraphics::CLineItem(Ground + vec2(-5.0f, 0.0f), Ground + vec2(-18.0f, 5.0f)),
-						IGraphics::CLineItem(Ground + vec2(-18.0f, 5.0f), Ground + vec2(-31.0f, 2.0f)),
-						IGraphics::CLineItem(Ground + vec2(-18.0f, 5.0f), Ground + vec2(-25.0f, 15.0f)),
-						IGraphics::CLineItem(Ground + vec2(5.0f, 0.0f), Ground + vec2(18.0f, 5.0f)),
-						IGraphics::CLineItem(Ground + vec2(18.0f, 5.0f), Ground + vec2(31.0f, 2.0f)),
-						IGraphics::CLineItem(Ground + vec2(18.0f, 5.0f), Ground + vec2(25.0f, 15.0f)),
-						IGraphics::CLineItem(Ground + vec2(0.0f, 1.0f), Ground + vec2(-2.0f, 12.0f)),
-						IGraphics::CLineItem(Ground + vec2(-2.0f, 12.0f), Ground + vec2(-10.0f, 19.0f)),
-						IGraphics::CLineItem(Ground + vec2(0.0f, 1.0f), Ground + vec2(3.0f, 11.0f)),
-						IGraphics::CLineItem(Ground + vec2(3.0f, 11.0f), Ground + vec2(12.0f, 18.0f)),
-						IGraphics::CLineItem(Ground + vec2(-31.0f, 2.0f), Ground + vec2(-38.0f, 7.0f)),
-						IGraphics::CLineItem(Ground + vec2(31.0f, 2.0f), Ground + vec2(38.0f, 7.0f)),
-						IGraphics::CLineItem(Ground + vec2(-25.0f, 15.0f), Ground + vec2(-34.0f, 18.0f)),
-						IGraphics::CLineItem(Ground + vec2(25.0f, 15.0f), Ground + vec2(34.0f, 18.0f)),
-						IGraphics::CLineItem(Ground + vec2(-10.0f, 19.0f), Ground + vec2(-15.0f, 26.0f)),
-						IGraphics::CLineItem(Ground + vec2(12.0f, 18.0f), Ground + vec2(17.0f, 25.0f)),
-						IGraphics::CLineItem(Ground + vec2(-5.0f, 0.0f), Ground + vec2(-12.0f, -3.0f)),
-						IGraphics::CLineItem(Ground + vec2(5.0f, 0.0f), Ground + vec2(12.0f, -3.0f))};
-					DrawThickSegments(Cracks, 18, 5.0f, CrackColor.WithAlpha(FreezeFxFade * 0.20f));
-					DrawThickSegments(Cracks, 18, 2.0f, CrackColor.WithAlpha(FreezeFxFade * 0.92f));
+					const float Spread = 0.35f + FreezeFxProgress * 0.65f;
+					for(int Arm = 0; Arm < 7; ++Arm)
+					{
+						const float Angle = 2.0f * pi * (float)Arm / 7.0f + 0.08f * std::sin(FreezeFxAge * 12.0f + Arm);
+						const vec2 Direction(std::cos(Angle), std::sin(Angle) * 0.54f);
+						const vec2 Side(-Direction.y, Direction.x);
+						const float Reach = (21.0f + (float)((Arm * 5) % 4) * 6.0f) * Spread;
+						const vec2 P0 = Ground;
+						const vec2 P1 = Ground + Direction * (Reach * 0.34f) + Side * (3.0f + (Arm % 3) * 1.7f) * Spread;
+						const vec2 P2 = Ground + Direction * (Reach * 0.70f) - Side * (4.0f + (Arm % 2) * 2.2f) * Spread;
+						const vec2 P3 = Ground + Direction * Reach + Side * (2.0f + (Arm % 4)) * Spread;
+						CrackLines.emplace_back(P0, P1);
+						CrackLines.emplace_back(P1, P2);
+						CrackLines.emplace_back(P2, P3);
+						if(Arm % 2 == 0)
+						{
+							const vec2 BranchTip = P1 + Side * (10.0f + (Arm % 3) * 3.0f) * Spread + Direction * (5.0f * Spread);
+							const vec2 BranchEnd = BranchTip + Direction * (7.0f * Spread) - Side * (3.0f * Spread);
+							CrackLines.emplace_back(P1, BranchTip);
+							CrackLines.emplace_back(BranchTip, BranchEnd);
+						}
+					}
+					DrawThickSegments(CrackLines.data(), (int)CrackLines.size(), 6.0f, CrackColor.WithAlpha(FreezeFxFade * 0.14f));
+					DrawThickSegments(CrackLines.data(), (int)CrackLines.size(), 2.2f, CrackColor.WithAlpha(FreezeFxFade * 0.88f));
 				}
 
 				if(g_Config.m_ClS1ndromVisualFreezeWave)
 				{
 					const ColorRGBA WaveColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeWaveColor));
-					constexpr int WaveSegments = 48;
+					constexpr int WaveSegments = 56;
 					IGraphics::CLineItem Wave[WaveSegments];
-					const float Radius = 10.0f + FreezeFxProgress * 78.0f;
+					IGraphics::CLineItem WaveTrail[WaveSegments];
+					const vec2 WaveCenter = FreezeFxPos + vec2(0.0f, 27.0f);
+					const float RadiusX = 12.0f + FreezeFxProgress * 92.0f;
+					const float RadiusY = 3.0f + FreezeFxProgress * 17.0f;
 					for(int Segment = 0; Segment < WaveSegments; ++Segment)
 					{
 						const float AngleA = 2.0f * pi * (float)Segment / (float)WaveSegments;
 						const float AngleB = 2.0f * pi * (float)(Segment + 1) / (float)WaveSegments;
-						const vec2 From = FreezeFxPos + vec2(std::cos(AngleA), std::sin(AngleA)) * Radius;
-						const vec2 To = FreezeFxPos + vec2(std::cos(AngleB), std::sin(AngleB)) * Radius;
+						const float RoughA = 1.0f + 0.035f * std::sin(AngleA * 5.0f + 1.2f);
+						const float RoughB = 1.0f + 0.035f * std::sin(AngleB * 5.0f + 1.2f);
+						const vec2 From = WaveCenter + vec2(std::cos(AngleA) * RadiusX * RoughA, std::sin(AngleA) * RadiusY * RoughA);
+						const vec2 To = WaveCenter + vec2(std::cos(AngleB) * RadiusX * RoughB, std::sin(AngleB) * RadiusY * RoughB);
 						Wave[Segment] = IGraphics::CLineItem(From, To);
+						const vec2 TrailFrom = WaveCenter + vec2(std::cos(AngleA) * (RadiusX - 11.0f), std::sin(AngleA) * (RadiusY * 0.72f));
+						const vec2 TrailTo = WaveCenter + vec2(std::cos(AngleB) * (RadiusX - 11.0f), std::sin(AngleB) * (RadiusY * 0.72f));
+						WaveTrail[Segment] = IGraphics::CLineItem(TrailFrom, TrailTo);
 					}
-					DrawThickSegments(Wave, WaveSegments, 7.0f, WaveColor.WithAlpha(FreezeFxFade * 0.16f));
-					DrawThickSegments(Wave, WaveSegments, 2.5f, WaveColor.WithAlpha(FreezeFxFade * 0.88f));
+					DrawThickSegments(Wave, WaveSegments, 9.0f, WaveColor.WithAlpha(FreezeFxFade * 0.11f));
+					DrawThickSegments(Wave, WaveSegments, 3.0f, WaveColor.WithAlpha(FreezeFxFade * 0.84f));
+					DrawThickSegments(WaveTrail, WaveSegments, 1.6f, WaveColor.WithAlpha(FreezeFxFade * 0.38f));
 				}
 			}
 		}
@@ -148,43 +169,64 @@ $freezeEffects = @'
 				if(g_Config.m_ClS1ndromVisualFreezeAura)
 				{
 					const ColorRGBA AuraColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeAuraColor));
-					constexpr int AuraSegments = 48;
-					IGraphics::CLineItem Aura[AuraSegments];
-					for(int Segment = 0; Segment < AuraSegments; ++Segment)
+					IGraphics::CLineItem Aura[64];
+					int AuraCount = 0;
+					for(int Arc = 0; Arc < 6; ++Arc)
 					{
-						const float AngleA = 2.0f * pi * (float)Segment / (float)AuraSegments;
-						const float AngleB = 2.0f * pi * (float)(Segment + 1) / (float)AuraSegments;
-						const float RadiusA = 43.0f + 3.0f * std::sin(FrozenPhase * 8.0f + Segment * 1.7f);
-						const float RadiusB = 43.0f + 3.0f * std::sin(FrozenPhase * 8.0f + (Segment + 1) * 1.7f);
-						const vec2 From = FrozenFxPos + vec2(std::cos(AngleA), std::sin(AngleA)) * RadiusA;
-						const vec2 To = FrozenFxPos + vec2(std::cos(AngleB), std::sin(AngleB)) * RadiusB;
-						Aura[Segment] = IGraphics::CLineItem(From, To);
+						const float ArcStart = 2.0f * pi * (float)Arc / 6.0f;
+						for(int Segment = 0; Segment < 6; ++Segment)
+						{
+							const float T0 = (float)Segment / 6.0f;
+							const float T1 = (float)(Segment + 1) / 6.0f;
+							const float AngleA = ArcStart + T0 * (2.0f * pi / 6.0f) * 0.74f;
+							const float AngleB = ArcStart + T1 * (2.0f * pi / 6.0f) * 0.74f;
+							const float RadiusA = 43.0f + 3.8f * std::sin(FrozenPhase * 7.0f + AngleA * 5.0f) + 1.8f * std::sin(FrozenPhase * 17.0f + Arc);
+							const float RadiusB = 43.0f + 3.8f * std::sin(FrozenPhase * 7.0f + AngleB * 5.0f) + 1.8f * std::sin(FrozenPhase * 17.0f + Arc);
+							const vec2 From = FrozenFxPos + vec2(std::cos(AngleA) * RadiusA, std::sin(AngleA) * RadiusA * 0.86f);
+							const vec2 To = FrozenFxPos + vec2(std::cos(AngleB) * RadiusB, std::sin(AngleB) * RadiusB * 0.86f);
+							Aura[AuraCount++] = IGraphics::CLineItem(From, To);
+						}
+						const float BranchAngle = ArcStart + (2.0f * pi / 6.0f) * 0.39f;
+						const float BranchRadius = 45.0f + 2.0f * std::sin(FrozenPhase * 14.0f + Arc);
+						const vec2 BranchRoot = FrozenFxPos + vec2(std::cos(BranchAngle), std::sin(BranchAngle) * 0.86f) * BranchRadius;
+						const vec2 BranchMid = BranchRoot + vec2(std::cos(BranchAngle + 0.8f), std::sin(BranchAngle + 0.8f)) * 7.0f;
+						const vec2 BranchTip = BranchMid + vec2(std::cos(BranchAngle - 0.9f), std::sin(BranchAngle - 0.9f)) * 6.0f;
+						Aura[AuraCount++] = IGraphics::CLineItem(BranchRoot, BranchMid);
+						Aura[AuraCount++] = IGraphics::CLineItem(BranchMid, BranchTip);
 					}
-					DrawThickSegments(Aura, AuraSegments, 8.0f, AuraColor.WithAlpha(0.16f));
-					DrawThickSegments(Aura, AuraSegments, 2.5f, AuraColor.WithAlpha(0.82f));
+					const float Flicker = 0.72f + 0.28f * std::sin(FrozenPhase * 28.0f);
+					DrawThickSegments(Aura, AuraCount, 9.0f, AuraColor.WithAlpha(0.12f * Flicker));
+					DrawThickSegments(Aura, AuraCount, 2.6f, AuraColor.WithAlpha(0.86f * Flicker));
 				}
 
 				if(g_Config.m_ClS1ndromVisualFreezeShell)
 				{
 					const ColorRGBA ShellColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeShellColor));
+					const float Breath = 1.0f + 0.018f * std::sin(FrozenPhase * 2.6f);
 					const vec2 P[8] = {
-						FrozenFxPos + vec2(-17.0f, -42.0f),
-						FrozenFxPos + vec2(17.0f, -42.0f),
-						FrozenFxPos + vec2(31.0f, -19.0f),
-						FrozenFxPos + vec2(29.0f, 21.0f),
-						FrozenFxPos + vec2(13.0f, 42.0f),
-						FrozenFxPos + vec2(-13.0f, 42.0f),
-						FrozenFxPos + vec2(-29.0f, 21.0f),
-						FrozenFxPos + vec2(-31.0f, -19.0f)};
-					IGraphics::CLineItem Shell[12];
+						FrozenFxPos + vec2(-18.0f, -44.0f) * Breath,
+						FrozenFxPos + vec2(15.0f, -43.0f) * Breath,
+						FrozenFxPos + vec2(31.0f, -18.0f) * Breath,
+						FrozenFxPos + vec2(28.0f, 22.0f) * Breath,
+						FrozenFxPos + vec2(11.0f, 43.0f) * Breath,
+						FrozenFxPos + vec2(-15.0f, 41.0f) * Breath,
+						FrozenFxPos + vec2(-30.0f, 19.0f) * Breath,
+						FrozenFxPos + vec2(-32.0f, -20.0f) * Breath};
+					IGraphics::CLineItem Shell[16];
+					int ShellCount = 0;
 					for(int Corner = 0; Corner < 8; ++Corner)
-						Shell[Corner] = IGraphics::CLineItem(P[Corner], P[(Corner + 1) % 8]);
-					Shell[8] = IGraphics::CLineItem(P[0], P[4]);
-					Shell[9] = IGraphics::CLineItem(P[2], P[6]);
-					Shell[10] = IGraphics::CLineItem(P[1], P[5]);
-					Shell[11] = IGraphics::CLineItem(P[3], P[7]);
-					DrawThickSegments(Shell, 12, 6.0f, ShellColor.WithAlpha(0.15f));
-					DrawThickSegments(Shell, 12, 1.8f, ShellColor.WithAlpha(0.80f));
+						Shell[ShellCount++] = IGraphics::CLineItem(P[Corner], P[(Corner + 1) % 8]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[0], P[4]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[2], P[6]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[1], P[5]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[3], P[7]);
+					Shell[ShellCount++] = IGraphics::CLineItem(P[1], FrozenFxPos + vec2(0.0f, -2.0f));
+					Shell[ShellCount++] = IGraphics::CLineItem(P[5], FrozenFxPos + vec2(0.0f, -2.0f));
+					Shell[ShellCount++] = IGraphics::CLineItem(P[3], FrozenFxPos + vec2(0.0f, -2.0f));
+					Shell[ShellCount++] = IGraphics::CLineItem(P[7], FrozenFxPos + vec2(0.0f, -2.0f));
+					const float ShellShimmer = 0.72f + 0.28f * std::sin(FrozenPhase * 3.8f);
+					DrawThickSegments(Shell, ShellCount, 7.0f, ShellColor.WithAlpha(0.12f * ShellShimmer));
+					DrawThickSegments(Shell, ShellCount, 1.9f, ShellColor.WithAlpha(0.82f * ShellShimmer));
 				}
 			}
 		}
