@@ -204,25 +204,25 @@ $ui = Replace-Once $ui $oldTabs $newTabs "five Visuals sub-tabs"
 $oldTileBranch = @'
 		else
 		{
-			Ui()->DoLabel_AutoLineSize(Localize("Each tile type has its own switch and editable outline color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze outline", "Outline normal freeze and live-freeze tiles");
-			DrawVisualColor(6, "Freeze color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze outline", "Outline deep-freeze tiles");
-			DrawVisualColor(7, "Deep freeze color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport outline", "Outline teleport entrances, exits and checkpoints");
-			DrawVisualColor(8, "Teleport color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
+			Ui()->DoLabel_AutoLineSize(Localize("Each zone type has its own switch and editable edge-stripe color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze edge stripe", "Mark only the outer boundary of connected freeze and live-freeze zones");
+			DrawVisualColor(6, "Freeze stripe color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze edge stripe", "Mark only the outer boundary of connected deep-freeze zones");
+			DrawVisualColor(7, "Deep freeze stripe color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport edge stripe", "Mark only the outer boundary of connected teleport zones");
+			DrawVisualColor(8, "Teleport stripe color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
 		}
 '@
 $newTileAndFreezeBranches = @'
 		else if(s_VisualsSubTab == 4)
 		{
-			Ui()->DoLabel_AutoLineSize(Localize("Each tile type has its own switch and editable outline color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze outline", "Outline normal freeze and live-freeze tiles");
-			DrawVisualColor(6, "Freeze color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze outline", "Outline deep-freeze tiles");
-			DrawVisualColor(7, "Deep freeze color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport outline", "Outline teleport entrances, exits and checkpoints");
-			DrawVisualColor(8, "Teleport color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
+			Ui()->DoLabel_AutoLineSize(Localize("Each zone type has its own switch and editable edge-stripe color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze edge stripe", "Mark only the outer boundary of connected freeze and live-freeze zones");
+			DrawVisualColor(6, "Freeze stripe color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze edge stripe", "Mark only the outer boundary of connected deep-freeze zones");
+			DrawVisualColor(7, "Deep freeze stripe color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport edge stripe", "Mark only the outer boundary of connected teleport zones");
+			DrawVisualColor(8, "Teleport stripe color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
 		}
 		else
 		{
