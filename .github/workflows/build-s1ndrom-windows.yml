@@ -111,6 +111,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-visuals.ps1"
 
+      - name: Add editable Visuals colors, opacity, thickness and player categories
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-visuals-customization.ps1"
+
       - name: Fix standard max calls for MSVC
         shell: pwsh
         run: |
