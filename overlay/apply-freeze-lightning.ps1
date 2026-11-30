@@ -60,8 +60,6 @@ $freezeDetection = @'
 	const double S1ndromNow = Client()->LocalTime();
 	if(S1ndromLocalFrozen && !s_S1ndromWasLocalFrozen)
 		s_S1ndromFreezeLightningStart = S1ndromNow;
-	else if(!S1ndromLocalFrozen)
-		s_S1ndromFreezeLightningStart = -1.0;
 	s_S1ndromWasLocalFrozen = S1ndromLocalFrozen;
 '@
 $detectAnchor = $Tab + "ScreenRect.Expand(PlayerBorderBuffer);"
