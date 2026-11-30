@@ -99,18 +99,19 @@ $tileRender = @'
 					TeleType == TILE_TELECHECKINEVIL;
 			};
 			auto AddExposedEdges = [](std::vector<IGraphics::CLineItem> &vEdges, int TileX, int TileY, bool Top, bool Right, bool Bottom, bool Left) {
-				const float X0 = TileX * 32.0f + 1.5f;
-				const float Y0 = TileY * 32.0f + 1.5f;
-				const float X1 = (TileX + 1) * 32.0f - 1.5f;
-				const float Y1 = (TileY + 1) * 32.0f - 1.5f;
+				const float X0 = TileX * 32.0f;
+				const float Y0 = TileY * 32.0f;
+				const float X1 = (TileX + 1) * 32.0f;
+				const float Y1 = (TileY + 1) * 32.0f;
+				const float Overlap = 1.6f;
 				if(Top)
-					vEdges.emplace_back(vec2(X0, Y0 + 1.0f), vec2(X1, Y0 + 1.0f));
+					vEdges.emplace_back(vec2(X0 - Overlap, Y0), vec2(X1 + Overlap, Y0));
 				if(Right)
-					vEdges.emplace_back(vec2(X1 - 1.0f, Y0), vec2(X1 - 1.0f, Y1));
+					vEdges.emplace_back(vec2(X1, Y0 - Overlap), vec2(X1, Y1 + Overlap));
 				if(Bottom)
-					vEdges.emplace_back(vec2(X1, Y1 - 1.0f), vec2(X0, Y1 - 1.0f));
+					vEdges.emplace_back(vec2(X1 + Overlap, Y1), vec2(X0 - Overlap, Y1));
 				if(Left)
-					vEdges.emplace_back(vec2(X0 + 1.0f, Y1), vec2(X0 + 1.0f, Y0));
+					vEdges.emplace_back(vec2(X0, Y1 + Overlap), vec2(X0, Y0 - Overlap));
 			};
 
 			for(int TileY = MinTileY; TileY <= MaxTileY; ++TileY)
