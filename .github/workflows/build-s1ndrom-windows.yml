@@ -90,8 +90,10 @@ jobs:
         shell: bash
         run: |
           cd ddnet-source
+          set +e
           patch --batch --forward -p2 < ../S1ndrom.patch
           patch_status=$?
+          set -e
           if [ "$patch_status" -gt 1 ]; then exit "$patch_status"; fi
 
       - name: Inspect rejected TClient patch hunks
