@@ -113,11 +113,11 @@ if(-not $TClientMenu.Contains("TCLIENT_TAB_S1NDROM")) {
     $TClientMenu = Replace-Once $TClientMenu $OldEnum $NewEnum "TClient nested tab enum"
 }
 if(-not $TClientMenu.Contains('TCLocalize("S1ndrom")')) {
-    $NamesPattern = '(?s)const char \*apTabNames\[\]\s*=\s*\{.*?\};'
+    $NamesPattern = '(?s)(void CMenus::RenderSettingsTClient\(CUIRect MainView\).*?const char \*apTabNames\[\]\s*=\s*)\{.*?\};'
     $NamesMatches = [regex]::Matches($TClientMenu, $NamesPattern)
-    if($NamesMatches.Count -ne 1) { throw "Expected exactly one TClient page-name array; found $($NamesMatches.Count)." }
-    $NewNames = @'
-	const char *apTabNames[] = {
+    if($NamesMatches.Count -ne 1) { throw "Expected one TClient main page-name array; found $($NamesMatches.Count)." }
+    $NewNamesBody = @'
+{
 		TCLocalize("Settings"),
 		TCLocalize("Bind Wheel"),
 		TCLocalize("War List"),
@@ -128,7 +128,10 @@ if(-not $TClientMenu.Contains('TCLocalize("S1ndrom")')) {
 		TCLocalize("S1ndrom"),
 		TCLocalize("Info")};
 '@
-    $TClientMenu = [regex]::Replace($TClientMenu, $NamesPattern, $NewNames.TrimEnd(), 1)
+    $TClientMenu = [regex]::Replace($TClientMenu, $NamesPattern, {
+        param($m)
+        return $m.Groups[1].Value + $NewNamesBody.TrimStart()
+    }, 1)
 }
 $OldRender = @'
 	if(s_CurCustomTab == TCLIENT_TAB_STATUSBAR)
