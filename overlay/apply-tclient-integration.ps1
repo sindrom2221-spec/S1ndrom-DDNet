@@ -112,16 +112,11 @@ enum
 if(-not $TClientMenu.Contains("TCLIENT_TAB_S1NDROM")) {
     $TClientMenu = Replace-Once $TClientMenu $OldEnum $NewEnum "TClient nested tab enum"
 }
-$OldNames = @'
-	const char *apTabNames[] = {
-		TCLocalize("Settings"),
-		TCLocalize("Bind Wheel"),
-		TCLocalize("War List"),
-		TCLocalize("Chat Binds"),
-		TCLocalize("Status Bar"),
-		TCLocalize("Info")};
-'@
-$NewNames = @'
+if(-not $TClientMenu.Contains('TCLocalize("S1ndrom")')) {
+    $NamesPattern = '(?s)const char \*apTabNames\[\]\s*=\s*\{.*?\};'
+    $NamesMatches = [regex]::Matches($TClientMenu, $NamesPattern)
+    if($NamesMatches.Count -ne 1) { throw "Expected exactly one TClient page-name array; found $($NamesMatches.Count)." }
+    $NewNames = @'
 	const char *apTabNames[] = {
 		TCLocalize("Settings"),
 		TCLocalize("Bind Wheel"),
@@ -133,8 +128,7 @@ $NewNames = @'
 		TCLocalize("S1ndrom"),
 		TCLocalize("Info")};
 '@
-if(-not $TClientMenu.Contains('TCLocalize("S1ndrom")')) {
-    $TClientMenu = Replace-Once $TClientMenu $OldNames $NewNames "TClient nested tab labels"
+    $TClientMenu = [regex]::Replace($TClientMenu, $NamesPattern, $NewNames.TrimEnd(), 1)
 }
 $OldRender = @'
 	if(s_CurCustomTab == TCLIENT_TAB_STATUSBAR)
