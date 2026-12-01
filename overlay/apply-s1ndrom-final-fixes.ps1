@@ -53,61 +53,11 @@ if(-not $players.Contains("m_Controls.RenderS1ndromFov();")) {
     Write-Utf8 $PlayersCpp $players
 }
 
-# Use an explicit direction stored with the +left/+right callbacks. This avoids
-# relying on pointer identity to decide which direction a tap should produce.
+# PixelWalk key-down direction is already tracked by the pointer-aware TClient input handler.
 $controls = Read-Utf8 $ControlsCpp
-$statePattern = '(?s)struct CInputState\s*\{(?<body>.*?)\};'
-$stateMatch = [regex]::Match($controls, $statePattern)
-if(-not $stateMatch.Success) { throw "Could not locate CInputState in controls.cpp." }
-$stateBody = $stateMatch.Groups["body"].Value.TrimEnd()
-if(-not $stateBody.Contains("m_PixelWalkDirection")) {
-    $stateBody += $NL + $Tab + "int m_PixelWalkDirection = 0;"
+if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
+    throw "TClient PixelWalk input interception is missing."
 }
-$stateNew = "struct CInputState" + $NL + "{" + $NL + $stateBody + $NL + "};"
-$controls = $controls.Remove($stateMatch.Index, $stateMatch.Length).Insert($stateMatch.Index, $stateNew)
-
-$leftPattern = 'static CInputState s_State = \{this,\s*\{&m_aInputDirectionLeft\[0\],\s*&m_aInputDirectionLeft\[1\]\}(?:,\s*false)?\};'
-$rightPattern = 'static CInputState s_State = \{this,\s*\{&m_aInputDirectionRight\[0\],\s*&m_aInputDirectionRight\[1\]\}(?:,\s*false)?\};'
-if([regex]::Matches($controls, $leftPattern).Count -ne 1 -or [regex]::Matches($controls, $rightPattern).Count -ne 1) {
-    throw "Could not uniquely locate PixelWalk left/right key callbacks."
-}
-$controls = [regex]::Replace($controls, $leftPattern, 'static CInputState s_State = {this, {&m_aInputDirectionLeft[0], &m_aInputDirectionLeft[1]}, -1};', 1)
-$controls = [regex]::Replace($controls, $rightPattern, 'static CInputState s_State = {this, {&m_aInputDirectionRight[0], &m_aInputDirectionRight[1]}, 1};', 1)
-
-$inputOld = @'
-	int *pVariable = pState->m_apVariables[Dummy];
-	CControls *pControls = pState->m_pControls;
-	if(g_Config.m_ClPixelWalk &&
-		(pVariable == &pControls->m_aInputDirectionLeft[Dummy] || pVariable == &pControls->m_aInputDirectionRight[Dummy]))
-	{
-		if(Stroke != 0)
-		{
-			pControls->m_aS1ndromPixelWalkQueuedDirection[Dummy] =
-				pVariable == &pControls->m_aInputDirectionLeft[Dummy] ? -1 : 1;
-			pControls->m_aS1ndromPixelWalkStepPending[Dummy] = true;
-		}
-		*pVariable = 0;
-		return;
-	}
-	*pVariable = Stroke;
-'@
-$inputNew = @'
-	int *pVariable = pState->m_apVariables[Dummy];
-	if(g_Config.m_ClPixelWalk && pState->m_PixelWalkDirection != 0)
-	{
-		*pVariable = 0;
-		if(Stroke != 0)
-		{
-			pState->m_pControls->m_aS1ndromPixelWalkQueuedDirection[Dummy] = pState->m_PixelWalkDirection;
-			pState->m_pControls->m_aS1ndromPixelWalkStepPending[Dummy] = true;
-		}
-		return;
-	}
-	*pVariable = Stroke;
-'@
-$controls = Replace-Once $controls $inputOld $inputNew "PixelWalk direction handling"
-Write-Utf8 $ControlsCpp $controls
-
 
 # Avoid Freeze should give the stop/reverse path two simulation ticks to react,
 # while still waiting for the tee centre to reach the requested half-tile depth.
