@@ -2,7 +2,7 @@ name: Build S1ndrom Windows x64
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "tclient-port-preview"]
     paths:
       - "patch/**"
       - "overlay/**"
@@ -27,11 +27,11 @@ jobs:
       - name: Checkout S1ndrom overlay
         uses: actions/checkout@v5
 
-      - name: Checkout exact DDNet base revision
+      - name: Checkout pinned TClient base revision
         uses: actions/checkout@v5
         with:
-          repository: ddnet/ddnet
-          ref: 64eab7b4184873933d8e9e0e460a85b03d41e261
+          repository: TaterClient/TClient
+          ref: 087d4ae5ab7266f3afc4fe6d46a579eff83234f6
           path: ddnet-source
           submodules: recursive
 
