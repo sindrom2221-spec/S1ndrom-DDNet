@@ -91,6 +91,20 @@ jobs:
           cd ddnet-source
           patch --batch --forward -p2 < ../S1ndrom.patch
 
+      - name: Inspect rejected TClient patch hunks
+        if: always()
+        shell: pwsh
+        run: |
+          $rejects = Get-ChildItem -Path "ddnet-source" -Filter "*.rej" -Recurse -File -ErrorAction SilentlyContinue
+          if (-not $rejects) {
+            Write-Host "No rejected patch hunks found."
+          } else {
+            foreach ($file in $rejects) {
+              Write-Host ("===== " + $file.FullName + " =====")
+              Get-Content $file.FullName
+            }
+          }
+
       - name: Merge DDNet Aim local practice settings panel
         shell: pwsh
         run: |
