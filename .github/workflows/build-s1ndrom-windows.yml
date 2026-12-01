@@ -8,6 +8,7 @@ on:
       - "overlay/**"
       - ".github/workflows/build-s1ndrom-windows.yml"
       - "README.md"
+      - "overlay/apply-tclient-integration.ps1"
   workflow_dispatch:
 
 permissions:
@@ -90,6 +91,8 @@ jobs:
         run: |
           cd ddnet-source
           patch --batch --forward -p2 < ../S1ndrom.patch
+          patch_status=$?
+          if [ "$patch_status" -gt 1 ]; then exit "$patch_status"; fi
 
       - name: Inspect rejected TClient patch hunks
         if: always()
@@ -104,11 +107,6 @@ jobs:
               Get-Content $file.FullName
             }
           }
-
-      - name: Merge DDNet Aim local practice settings panel
-        shell: pwsh
-        run: |
-          & "$env:GITHUB_WORKSPACE/overlay/ddnet-aim/apply-menu.ps1"
 
       - name: Apply requested S1ndrom controls improvements
         shell: pwsh
@@ -144,6 +142,11 @@ jobs:
         shell: pwsh
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-freeze-effect-combos-hook.ps1"
+
+      - name: Integrate S1ndrom under the single TClient tab
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-tclient-integration.ps1"
 
       - name: Fix standard max calls for MSVC
         shell: pwsh
