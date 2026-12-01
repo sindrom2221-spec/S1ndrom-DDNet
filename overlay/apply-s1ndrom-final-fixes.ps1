@@ -56,40 +56,46 @@ if(-not $players.Contains("m_Controls.RenderS1ndromFov();")) {
 # Use an explicit direction stored with the +left/+right callbacks. This avoids
 # relying on pointer identity to decide which direction a tap should produce.
 $controls = Read-Utf8 $ControlsCpp
-$stateOld = @'
-struct CInputState
-{
-	CControls *m_pControls;
-	int *m_apVariables[NUM_DUMMIES];
-	bool m_IsMouseAction;
-};
-'@
-$stateNew = @'
-struct CInputState
-{
-	CControls *m_pControls;
-	int *m_apVariables[NUM_DUMMIES];
-	bool m_IsMouseAction;
-	int m_PixelWalkDirection = 0;
-};
-'@
-if(-not $controls.Contains("int m_PixelWalkDirection = 0;")) {
-    $controls = Replace-Once $controls $stateOld $stateNew "CInputState direction field"
+$statePattern = '(?s)struct CInputState\s*\{(?<body>.*?)\};'
+$stateMatch = [regex]::Match($controls, $statePattern)
+if(-not $stateMatch.Success) { throw "Could not locate CInputState in controls.cpp." }
+$stateBody = $stateMatch.Groups["body"].Value.TrimEnd()
+if(-not $stateBody.Contains("m_PixelWalkDirection")) {
+    $stateBody += $NL + $Tab + "int m_PixelWalkDirection = 0;"
 }
-$controls = Replace-Once $controls "static CInputState s_State = {this, {&m_aInputDirectionLeft[0], &m_aInputDirectionLeft[1]}, false};" "static CInputState s_State = {this, {&m_aInputDirectionLeft[0], &m_aInputDirectionLeft[1]}, false, -1};" "left movement callback"
-$controls = Replace-Once $controls "static CInputState s_State = {this, {&m_aInputDirectionRight[0], &m_aInputDirectionRight[1]}, false};" "static CInputState s_State = {this, {&m_aInputDirectionRight[0], &m_aInputDirectionRight[1]}, false, 1};" "right movement callback"
-$inputOld = @'
-	const int Stroke = pResult->GetInteger(0);
-	*pState->m_apVariables[g_Config.m_ClDummy] = Stroke;
+$stateNew = "struct CInputState" + $NL + "{" + $NL + $stateBody + $NL + "};"
+$controls = $controls.Remove($stateMatch.Index, $stateMatch.Length).Insert($stateMatch.Index, $stateNew)
 
-	if(Stroke != 0 && pState->m_IsMouseAction && g_Config.m_ClSubTickAiming && pState->m_pControls->GameClient()->m_Binds.m_HandlingNewBind)
+$leftPattern = 'static CInputState s_State = \{this,\s*\{&m_aInputDirectionLeft\[0\],\s*&m_aInputDirectionLeft\[1\]\}(?:,\s*false)?\};'
+$rightPattern = 'static CInputState s_State = \{this,\s*\{&m_aInputDirectionRight\[0\],\s*&m_aInputDirectionRight\[1\]\}(?:,\s*false)?\};'
+if([regex]::Matches($controls, $leftPattern).Count -ne 1 -or [regex]::Matches($controls, $rightPattern).Count -ne 1) {
+    throw "Could not uniquely locate PixelWalk left/right key callbacks."
+}
+$controls = [regex]::Replace($controls, $leftPattern, 'static CInputState s_State = {this, {&m_aInputDirectionLeft[0], &m_aInputDirectionLeft[1]}, -1};', 1)
+$controls = [regex]::Replace($controls, $rightPattern, 'static CInputState s_State = {this, {&m_aInputDirectionRight[0], &m_aInputDirectionRight[1]}, 1};', 1)
+
+$inputOld = @'
+	int *pVariable = pState->m_apVariables[Dummy];
+	CControls *pControls = pState->m_pControls;
+	if(g_Config.m_ClPixelWalk &&
+		(pVariable == &pControls->m_aInputDirectionLeft[Dummy] || pVariable == &pControls->m_aInputDirectionRight[Dummy]))
+	{
+		if(Stroke != 0)
+		{
+			pControls->m_aS1ndromPixelWalkQueuedDirection[Dummy] =
+				pVariable == &pControls->m_aInputDirectionLeft[Dummy] ? -1 : 1;
+			pControls->m_aS1ndromPixelWalkStepPending[Dummy] = true;
+		}
+		*pVariable = 0;
+		return;
+	}
+	*pVariable = Stroke;
 '@
 $inputNew = @'
-	const int Stroke = pResult->GetInteger(0);
-	const int Dummy = g_Config.m_ClDummy;
+	int *pVariable = pState->m_apVariables[Dummy];
 	if(g_Config.m_ClPixelWalk && pState->m_PixelWalkDirection != 0)
 	{
-		*pState->m_apVariables[Dummy] = 0;
+		*pVariable = 0;
 		if(Stroke != 0)
 		{
 			pState->m_pControls->m_aS1ndromPixelWalkQueuedDirection[Dummy] = pState->m_PixelWalkDirection;
@@ -97,11 +103,9 @@ $inputNew = @'
 		}
 		return;
 	}
-	*pState->m_apVariables[Dummy] = Stroke;
-
-	if(Stroke != 0 && pState->m_IsMouseAction && g_Config.m_ClSubTickAiming && pState->m_pControls->GameClient()->m_Binds.m_HandlingNewBind)
+	*pVariable = Stroke;
 '@
-$controls = Replace-Once $controls $inputOld $inputNew "PixelWalk key event handler"
+$controls = Replace-Once $controls $inputOld $inputNew "PixelWalk direction handling"
 Write-Utf8 $ControlsCpp $controls
 
 
