@@ -11,6 +11,9 @@ function Write-Utf8([string]$Path, [string]$Text) {
     [IO.File]::WriteAllText($Path, $Text.Replace($CRLF, $NL), [Text.UTF8Encoding]::new($false))
 }
 function Replace-Once([string]$Text, [string]$Old, [string]$New, [string]$Label) {
+    $Text = $Text.Replace($CRLF, $NL)
+    $Old = $Old.Replace($CRLF, $NL)
+    $New = $New.Replace($CRLF, $NL)
     $First = $Text.IndexOf($Old, [StringComparison]::Ordinal)
     if($First -lt 0 -or $Text.IndexOf($Old, $First + $Old.Length, [StringComparison]::Ordinal) -ge 0) {
         throw "Expected exactly one occurrence of '$Label'."
