@@ -62,7 +62,7 @@ if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
 # Avoid Freeze should give the stop/reverse path two simulation ticks to react,
 # while still waiting for the tee centre to reach the requested half-tile depth.
 $controls = Read-Utf8 $ControlsCpp
-$controls = Replace-Once $controls "if(CurrentHit >= 0 && CurrentHit <= 1)" "if(CurrentHit >= 0 && CurrentHit <= 2)" "Avoid Freeze reaction window"
+$controls = Replace-Once $controls "if(CurrentHit >= 0 && CurrentHit <= 1)" "if(CurrentHit >= 0 && CurrentHit <= 3)" "Avoid Freeze reaction window"
 
 # Let a continuous wall of neighbouring freeze cells count as one passage.
 $tileOld = @'
