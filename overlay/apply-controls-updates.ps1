@@ -246,19 +246,16 @@ $avoidChoiceNew = @'
 					Input.m_Direction = LeftHit > RightHit ? -1 : 1;
 			}
 '@
-# Emit the actual patched decision block when the expected transformation anchor changes.
-if(-not $controls.Contains($avoidChoiceOld)) {
-    $lines = $controls -split "`n"
-    for($i = 0; $i -lt $lines.Length; $i++) {
-        if($lines[$i] -match "OriginalDirection|StopInput|ReverseInput|CurrentHit|GetS1ndromFirstFreezeTick") {
-            $from = [Math]::Max(0, $i - 8)
-            $to = [Math]::Min($lines.Length - 1, $i + 22)
-            Write-Host ("===== Avoid Freeze source lines {0}-{1} =====" -f ($from + 1), ($to + 1))
-            for($j = $from; $j -le $to; $j++) { Write-Host ("{0}: {1}" -f ($j + 1), $lines[$j]) }
-        }
-    }
+# The pinned TClient patch already contains the stop/reverse escape decision.
+# Apply the extended airborne branch only when the exact original block is present;
+# otherwise validate the existing decision block and leave it intact.
+if($controls.Contains($avoidChoiceOld)) {
+    $controls = Replace-Once $controls $avoidChoiceOld $avoidChoiceNew "Avoid Freeze stop/reverse/airborne escape choice"
 }
-$controls = Replace-Once $controls $avoidChoiceOld $avoidChoiceNew "Avoid Freeze stop/reverse/airborne escape choice"
+elseif(-not ($controls.Contains("const int StopHit = GetS1ndromFirstFreezeTick(LocalId, StopInput, PredictionTicks);") -and
+    $controls.Contains("const int ReverseHit = GetS1ndromFirstFreezeTick(LocalId, ReverseInput, PredictionTicks);"))) {
+    throw "Could not validate the existing Avoid Freeze stop/reverse decision block."
+}
 
 
 # Do not brake 8 ticks ahead. Act only when the half-tile penetration threshold is one tick away.
