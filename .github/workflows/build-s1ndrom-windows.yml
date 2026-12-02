@@ -176,6 +176,29 @@ jobs:
           rustup default 1.99.1-x86_64-pc-windows-msvc
           rustc --version
 
+      - name: Inspect generated Avoid Freeze and FOV code
+        shell: pwsh
+        run: |
+          $files = @(
+            @{ Path = "ddnet-source/src/game/client/components/controls.cpp"; Patterns = @("GetS1ndromFreezeTileIndex", "GetS1ndromFirstFreezeTick", "ApplyS1ndromMovementAssist", "RenderS1ndromFov") },
+            @{ Path = "ddnet-source/src/game/client/components/players.cpp"; Patterns = @("m_Controls.RenderS1ndromFov") }
+          )
+          foreach($file in $files) {
+            $lines = [IO.File]::ReadAllLines($file.Path)
+            foreach($pattern in $file.Patterns) {
+              for($i = 0; $i -lt $lines.Length; $i++) {
+                if($lines[$i].Contains($pattern)) {
+                  $from = [Math]::Max(0, $i - 8)
+                  $to = [Math]::Min($lines.Length - 1, $i + 95)
+                  Write-Host ("===== {0} | {1} | lines {2}-{3} =====" -f $file.Path, $pattern, $from + 1, $to + 1)
+                  for($line = $from; $line -le $to; $line++) {
+                    Write-Host ("{0}: {1}" -f ($line + 1), $lines[$line])
+                  }
+                }
+              }
+            }
+          }
+
       - name: Configure Release x64
         shell: pwsh
         run: |
