@@ -76,7 +76,11 @@ $ConfigPath = Join-Path $Root "src/engine/shared/config_variables.h"
 $Config = Read-Utf8 $ConfigPath
 $ConfigMatches = [regex]::Matches($Config, 'MACRO_CONFIG_INT\(UiSettingsPage,\s*ui_settings_page,\s*0,\s*0,\s*\d+,')
 if($ConfigMatches.Count -ne 1) { throw "Expected exactly one UiSettingsPage config entry." }
-$Config = [regex]::Replace($Config, '(MACRO_CONFIG_INT\(UiSettingsPage,\s*ui_settings_page,\s*0,\s*0,)\s*\d+(,)', '1112', 1)
+$ConfigPattern = '(MACRO_CONFIG_INT\(UiSettingsPage,\s*ui_settings_page,\s*0,\s*0,)\s*\d+(,)'
+$Config = [regex]::Replace($Config, $ConfigPattern, {
+    param($Match)
+    return $Match.Groups[1].Value + "11" + $Match.Groups[2].Value
+}, 1)
 Write-Utf8 $ConfigPath $Config
 
 # Add the existing S1ndrom page as one of the native TClient sub-tabs.
