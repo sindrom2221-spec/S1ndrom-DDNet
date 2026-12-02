@@ -322,6 +322,86 @@ void CControls::RenderS1ndromFov()
 	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
 	Graphics()->LinesDraw(&CenterLine, 1);
 	Graphics()->LinesEnd();
+
+	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+}
+
+void CControls::RenderS1ndromTrajectory()
+{
+	if(!g_Config.m_ClS1ndromShowTrajectory ||
+		(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK) ||
+		!GameClient()->m_Snap.m_pLocalCharacter || GameClient()->m_Snap.m_SpecInfo.m_Active)
+		return;
+
+	const int Dummy = g_Config.m_ClDummy;
+	const int LocalId = GameClient()->m_Snap.m_LocalClientId;
+	if(LocalId < 0 || LocalId >= MAX_CLIENTS)
+		return;
+
+	CCharacterCore SimulatedCore = GameClient()->m_PredictedChar;
+	CWorldCore SimulatedWorld = GameClient()->m_PredictedWorld.m_Core;
+	CTeamsCore SimulatedTeams = GameClient()->m_PredictedWorld.m_Teams;
+	SimulatedWorld.m_apCharacters[LocalId] = &SimulatedCore;
+	SimulatedWorld.m_pPrng = nullptr;
+	SimulatedCore.SetCoreWorld(&SimulatedWorld, Collision(), &SimulatedTeams);
+	SimulatedCore.SetAntiPingInterfereCallback([](int, bool) {});
+	SimulatedCore.m_Input = m_aInputData[Dummy];
+	SimulatedCore.m_Input.m_Hook = 0;
+	SimulatedCore.m_HookState = HOOK_IDLE;
+	SimulatedCore.SetHookedPlayer(-1);
+
+	IGraphics::CLineItem aMovementLines[80];
+	IGraphics::CLineItem aFallLines[80];
+	int MovementCount = 0;
+	int FallCount = 0;
+	bool Landed = false;
+	vec2 LastPos = SimulatedCore.m_Pos;
+	const int PredictionTicks = g_Config.m_ClS1ndromTrajectoryTicks;
+
+	for(int Tick = 0; Tick < PredictionTicks; ++Tick)
+	{
+		const vec2 PreviousPos = SimulatedCore.m_Pos;
+		SimulatedCore.Tick(true, false);
+		SimulatedCore.Move();
+		SimulatedCore.Quantize();
+
+		const vec2 CurrentPos = SimulatedCore.m_Pos;
+		if(distance(PreviousPos, CurrentPos) > 0.1f)
+		{
+			if(SimulatedCore.m_Vel.y > 0.1f)
+				aFallLines[FallCount++] = IGraphics::CLineItem(PreviousPos, CurrentPos);
+			else
+				aMovementLines[MovementCount++] = IGraphics::CLineItem(PreviousPos, CurrentPos);
+		}
+
+		LastPos = CurrentPos;
+		if(Collision()->IsOnGround(CurrentPos, CCharacterCore::PhysicalSize()) && SimulatedCore.m_Vel.y >= 0.0f)
+		{
+			Landed = true;
+			break;
+		}
+	}
+
+	Graphics()->LinesBegin();
+	if(MovementCount > 0)
+	{
+		Graphics()->SetColor(ColorRGBA(0.05f, 0.92f, 1.0f, 1.0f));
+		Graphics()->LinesDraw(aMovementLines, MovementCount);
+	}
+	if(FallCount > 0)
+	{
+		Graphics()->SetColor(ColorRGBA(1.0f, 0.48f, 0.08f, 1.0f));
+		Graphics()->LinesDraw(aFallLines, FallCount);
+	}
+	if(Landed)
+	{
+		IGraphics::CLineItem LandingMarker[2] = {
+			IGraphics::CLineItem(LastPos + vec2(-6.0f, 0.0f), LastPos + vec2(6.0f, 0.0f)),
+			IGraphics::CLineItem(LastPos + vec2(0.0f, -6.0f), LastPos + vec2(0.0f, 6.0f))};
+		Graphics()->SetColor(ColorRGBA(0.35f, 1.0f, 0.35f, 1.0f));
+		Graphics()->LinesDraw(LandingMarker, 2);
+	}
+	Graphics()->LinesEnd();
 	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
 }
 
