@@ -190,7 +190,7 @@ jobs:
                 if($lines[$i].Contains($pattern)) {
                   $from = [Math]::Max(0, $i - 8)
                   $to = [Math]::Min($lines.Length - 1, $i + 95)
-                  Write-Host ("===== {0} | {1} | lines {2}-{3} =====" -f $file.Path, $pattern, $from + 1, $to + 1)
+                  Write-Host ("===== {0} | {1} | lines {2}-{3} =====" -f $file.Path, $pattern, ($from + 1), ($to + 1))
                   for($line = $from; $line -le $to; $line++) {
                     Write-Host ("{0}: {1}" -f ($line + 1), $lines[$line])
                   }
