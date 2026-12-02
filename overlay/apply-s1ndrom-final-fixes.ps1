@@ -252,7 +252,7 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 		DrawCheckBox(&g_Config.m_ClPixelWalk, "PixelWalk", "One key tap queues one short horizontal movement step");
 		DrawBind(2, "PixelWalk key", "toggle cl_pixel_walk");
 		MainView.HSplitTop(8.0f, nullptr, &MainView);
-		DrawCheckBox(&g_Config.m_ClAvoidFreeze, "Avoid Freeze", "Predicts freeze-tile entry and stops or reverses before the tee is halfway into it");
+		DrawCheckBox(&g_Config.m_ClAvoidFreeze, "Avoid Freeze", "Predicts entry and stops or reverses before the tee centre reaches 15 px into a 32 px freeze tile");
 		DrawBind(3, "Avoid Freeze key", "toggle cl_avoid_freeze");
 	}
 	else
