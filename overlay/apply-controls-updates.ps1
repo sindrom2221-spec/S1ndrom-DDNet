@@ -246,6 +246,18 @@ $avoidChoiceNew = @'
 					Input.m_Direction = LeftHit > RightHit ? -1 : 1;
 			}
 '@
+# Emit the actual patched decision block when the expected transformation anchor changes.
+if(-not $controls.Contains($avoidChoiceOld)) {
+    $lines = $controls -split "`n"
+    for($i = 0; $i -lt $lines.Length; $i++) {
+        if($lines[$i] -match "OriginalDirection|StopInput|ReverseInput|CurrentHit|GetS1ndromFirstFreezeTick") {
+            $from = [Math]::Max(0, $i - 8)
+            $to = [Math]::Min($lines.Length - 1, $i + 22)
+            Write-Host ("===== Avoid Freeze source lines {0}-{1} =====" -f ($from + 1), ($to + 1))
+            for($j = $from; $j -le $to; $j++) { Write-Host ("{0}: {1}" -f ($j + 1), $lines[$j]) }
+        }
+    }
+}
 $controls = Replace-Once $controls $avoidChoiceOld $avoidChoiceNew "Avoid Freeze stop/reverse/airborne escape choice"
 
 
