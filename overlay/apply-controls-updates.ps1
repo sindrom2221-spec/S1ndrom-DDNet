@@ -161,7 +161,7 @@ $sampleLogic = @'
 					const float Penetration = std::abs(Movement.x) >= std::abs(Movement.y) ?
 						(Movement.x >= 0.0f ? LocalX : 32.0f - LocalX) :
 						(Movement.y >= 0.0f ? LocalY : 32.0f - LocalY);
-					if(Penetration >= CCharacterCore::PhysicalSize() * 0.5f)
+					if(Penetration >= 15.0f)
 						return Tick;
 				}
 			}
