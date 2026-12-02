@@ -30,6 +30,16 @@ if(-not $config.Contains("ClS1ndromDummyHammerInterval")) {
     Write-Utf8 $ConfigPath $config
 }
 
+if(-not $config.Contains("ClS1ndromShowTrajectory")) {
+    $trajectoryAnchor = 'MACRO_CONFIG_INT(ClS1ndromDummyHammerInterval, cl_s1ndrom_dummy_hammer_interval, 1, 1, 25, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Game ticks between automatic dummy hammer inputs; 1 is fastest")'
+    $trajectorySettings = @'
+MACRO_CONFIG_INT(ClS1ndromShowTrajectory, cl_s1ndrom_show_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show local movement and fall trajectory")
+MACRO_CONFIG_INT(ClS1ndromTrajectoryTicks, cl_s1ndrom_trajectory_ticks, 36, 8, 80, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Number of local movement prediction ticks to draw")
+'@
+    $config = Replace-Once $config $trajectoryAnchor ($trajectoryAnchor + $NL + $trajectorySettings.TrimEnd()) "trajectory config anchor"
+    Write-Utf8 $ConfigPath $config
+}
+
 # PixelWalk now emits a one-tick movement pulse for each key-down event.
 $controlsHeaderText = Read-Utf8 $ControlsHeaderPath
 $pixelHeaderAnchor = ([string][char]9 + "bool m_aS1ndromPixelWalkSuppress[NUM_DUMMIES]{};")
