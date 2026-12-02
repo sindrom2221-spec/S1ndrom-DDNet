@@ -33,7 +33,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: TaterClient/TClient
-          ref: 087d4ae5ab7266f3afc4fe6d46a579eff83234f6
+          ref: 64eab7b4184873933d8e9e0e460a85b03d41e261
           path: ddnet-source
           submodules: recursive
 
