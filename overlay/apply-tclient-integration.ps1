@@ -44,6 +44,7 @@ $Declarations = @'
 	void UpdateS1ndromAledFreezePass(int ClientId, int Dummy);
 	void ResetS1ndromAledTracking(int ClientId);
 	void RenderS1ndromFov();
+	void RenderS1ndromTrajectory();
 '@
 if(-not $ControlsHeader.Contains("void ApplyS1ndromAimingAndAled(int Dummy);")) {
     $anchor = "static void ConKeyInputNextPrevWeapon(IConsole::IResult *pResult, void *pUserData);"
