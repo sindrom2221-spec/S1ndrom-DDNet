@@ -162,11 +162,19 @@ jobs:
           [IO.File]::WriteAllText($path, $source, [Text.UTF8Encoding]::new($false))
           Write-Host "Normalized $count max helper calls for the upstream C++ API."
           
-      - name: Set up Rust MSVC toolchain
+      - name: Remove UI calls unsupported by pinned TClient
         shell: pwsh
         run: |
-          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
-          rustup default stable-x86_64-pc-windows-msvc
+          & "$env:GITHUB_WORKSPACE/overlay/remove-tclient-unsupported-tooltips.ps1"
+
+      - name: Set up compatible Rust MSVC toolchain
+        shell: pwsh
+        run: |
+          # Rust 1.100 changed Windows sync API import resolution and conflicts
+          # with the older windows-sys import library bundled by this TClient tree.
+          rustup toolchain install 1.99.1-x86_64-pc-windows-msvc --profile minimal
+          rustup default 1.99.1-x86_64-pc-windows-msvc
+          rustc --version
 
       - name: Configure Release x64
         shell: pwsh
