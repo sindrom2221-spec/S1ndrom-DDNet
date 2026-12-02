@@ -28,6 +28,7 @@ jobs:
       - name: Checkout S1ndrom overlay
         uses: actions/checkout@v5
 
+      # Integration build: TClient base + unified TClient/S1ndrom menu
       - name: Checkout pinned TClient base revision
         uses: actions/checkout@v5
         with:
