@@ -176,8 +176,71 @@ $sampleLogic = @'
 				}
 			}
 '@
+
 $sampleEnd = $sampleReturn + "return Tick;".Length
 $controls = $controls.Remove($sampleStart, $sampleEnd - $sampleStart).Insert($sampleStart, $sampleLogic.TrimEnd())
+
+# Avoid Freeze must also activate while falling with neutral horizontal input.
+$controls = Replace-Once $controls "g_Config.m_ClAvoidFreeze && HasLocalCharacter && Input.m_Direction != 0 &&" "g_Config.m_ClAvoidFreeze && HasLocalCharacter &&" "Avoid Freeze neutral-input prediction"
+
+$avoidChoiceOld = @'
+			const int OriginalDirection = Input.m_Direction;
+			CNetObj_PlayerInput StopInput = Input;
+			StopInput.m_Direction = 0;
+			const int StopHit = GetS1ndromFirstFreezeTick(LocalId, StopInput, PredictionTicks);
+			if(StopHit < 0)
+			{
+				Input.m_Direction = 0;
+			}
+			else
+			{
+				CNetObj_PlayerInput ReverseInput = Input;
+				ReverseInput.m_Direction = -OriginalDirection;
+				const int ReverseHit = GetS1ndromFirstFreezeTick(LocalId, ReverseInput, PredictionTicks);
+				if(ReverseHit < 0 || ReverseHit > StopHit)
+					Input.m_Direction = -OriginalDirection;
+				else
+					Input.m_Direction = 0;
+			}
+'@
+$avoidChoiceNew = @'
+			const int OriginalDirection = Input.m_Direction;
+			CNetObj_PlayerInput StopInput = Input;
+			StopInput.m_Direction = 0;
+			const int StopHit = GetS1ndromFirstFreezeTick(LocalId, StopInput, PredictionTicks);
+			if(StopHit < 0)
+			{
+				Input.m_Direction = 0;
+			}
+			else if(OriginalDirection != 0)
+			{
+				CNetObj_PlayerInput ReverseInput = Input;
+				ReverseInput.m_Direction = -OriginalDirection;
+				const int ReverseHit = GetS1ndromFirstFreezeTick(LocalId, ReverseInput, PredictionTicks);
+				if(ReverseHit < 0 || ReverseHit > StopHit)
+					Input.m_Direction = -OriginalDirection;
+				else
+					Input.m_Direction = 0;
+			}
+			else
+			{
+				CNetObj_PlayerInput LeftInput = Input;
+				CNetObj_PlayerInput RightInput = Input;
+				LeftInput.m_Direction = -1;
+				RightInput.m_Direction = 1;
+				const int LeftHit = GetS1ndromFirstFreezeTick(LocalId, LeftInput, PredictionTicks);
+				const int RightHit = GetS1ndromFirstFreezeTick(LocalId, RightInput, PredictionTicks);
+				if(LeftHit < 0 && RightHit < 0)
+					Input.m_Direction = GameClient()->m_PredictedChar.m_Vel.x >= 0.0f ? -1 : 1;
+				else if(LeftHit < 0)
+					Input.m_Direction = -1;
+				else if(RightHit < 0)
+					Input.m_Direction = 1;
+				else
+					Input.m_Direction = LeftHit > RightHit ? -1 : 1;
+			}
+'@
+$controls = Replace-Once $controls $avoidChoiceOld $avoidChoiceNew "Avoid Freeze stop/reverse/airborne escape choice"
 
 
 # Do not brake 8 ticks ahead. Act only when the half-tile penetration threshold is one tick away.
