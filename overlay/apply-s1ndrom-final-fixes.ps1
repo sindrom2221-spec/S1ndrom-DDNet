@@ -4,6 +4,7 @@ $Root = Join-Path $env:GITHUB_WORKSPACE "ddnet-source"
 $ControlsCpp = Join-Path $Root "src/game/client/components/controls.cpp"
 $ControlsHeaderPath = Join-Path $Root "src/game/client/components/controls.h"
 $PlayersCpp = Join-Path $Root "src/game/client/components/players.cpp"
+$GameClientCpp = Join-Path $Root "src/game/client/gameclient.cpp"
 $SettingsCpp = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
 $NL = [string][char]10
 $CRLF = [string][char]13 + $NL
@@ -42,15 +43,38 @@ if(-not $controlsHeader.Contains("friend class CPlayers;")) {
     $controlsHeader = Replace-Once $controlsHeader $headerAnchor $headerReplacement "CControls access for world-layer FOV drawing"
     Write-Utf8 $ControlsHeaderPath $controlsHeader
 }
+
+if(-not $controlsHeader.Contains("friend class CGameClient;")) {
+    $controlsHeader = Replace-Once $controlsHeader ($Tab + "friend class CPlayers;") ($Tab + "friend class CPlayers;" + $NL + $Tab + "friend class CGameClient;") "CGameClient access for late world rendering"
+    Write-Utf8 $ControlsHeaderPath $controlsHeader
+}
 $players = Read-Utf8 $PlayersCpp
-if(-not $players.Contains("m_Controls.RenderS1ndromFov();")) {
-    $marker = "void CPlayers::CreateNinjaTeeRenderInfo()"
-    $markerIndex = $players.IndexOf($marker, [StringComparison]::Ordinal)
-    if($markerIndex -lt 0) { throw "Could not find CPlayers::OnRender end marker." }
-    $closeBrace = $players.LastIndexOf("}", $markerIndex)
-    if($closeBrace -lt 0) { throw "Could not find CPlayers::OnRender closing brace." }
-    $players = $players.Insert($closeBrace, $Tab + "GameClient()->m_Controls.RenderS1ndromFov();" + $NL)
+$playerFovCall = $Tab + "GameClient()->m_Controls.RenderS1ndromFov();"
+if($players.Contains($playerFovCall)) {
+    $players = Replace-Once $players $playerFovCall "" "remove early player-layer FOV call"
     Write-Utf8 $PlayersCpp $players
+}
+
+$gameClient = Read-Utf8 $GameClientCpp
+if(-not $gameClient.Contains("m_Controls.RenderS1ndromFov();")) {
+    $renderMarker = @'
+	for(auto &pComponent : m_vpAll)
+		pComponent->OnRender();
+'@
+    $renderReplacement = @'
+	for(auto &pComponent : m_vpAll)
+	{
+		pComponent->OnRender();
+		// Draw above foreground map layers and outlines so the sector stays visible.
+		if(pComponent == &m_Outlines)
+		{
+			m_Controls.RenderS1ndromFov();
+			m_Controls.RenderS1ndromTrajectory();
+		}
+	}
+'@
+    $gameClient = Replace-Once $gameClient $renderMarker $renderReplacement "late world-layer FOV and trajectory render point"
+    Write-Utf8 $GameClientCpp $gameClient
 }
 
 # PixelWalk key-down direction is already tracked by the pointer-aware TClient input handler.
@@ -62,7 +86,7 @@ if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
 # Avoid Freeze should give the stop/reverse path two simulation ticks to react,
 # while still waiting for the tee centre to reach the requested half-tile depth.
 $controls = Read-Utf8 $ControlsCpp
-$controls = Replace-Once $controls "if(CurrentHit >= 0 && CurrentHit <= 1)" "if(CurrentHit >= 0 && CurrentHit <= 3)" "Avoid Freeze reaction window"
+$controls = Replace-Once $controls "if(CurrentHit >= 0 && CurrentHit <= 1)" "if(CurrentHit >= 0 && CurrentHit <= 8)" "Avoid Freeze full prediction reaction window"
 
 # Let a continuous wall of neighbouring freeze cells count as one passage.
 $tileOld = @'
@@ -254,6 +278,8 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 		MainView.HSplitTop(8.0f, nullptr, &MainView);
 		DrawCheckBox(&g_Config.m_ClAvoidFreeze, "Avoid Freeze", "Predicts entry and stops or reverses before the tee centre reaches 15 px into a 32 px freeze tile");
 		DrawBind(3, "Avoid Freeze key", "toggle cl_avoid_freeze");
+		DrawCheckBox(&g_Config.m_ClS1ndromShowTrajectory, "Show trajectory", "Draw predicted horizontal movement in cyan and falling path in orange");
+		DrawSlider(&g_Config.m_ClS1ndromTrajectoryTicks, "Trajectory length", 8, 80, Localize("ticks"));
 	}
 	else
 	{
