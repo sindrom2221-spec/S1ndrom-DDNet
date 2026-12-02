@@ -182,6 +182,9 @@ $controls = $controls.Remove($sampleStart, $sampleEnd - $sampleStart).Insert($sa
 
 # Avoid Freeze must also activate while falling with neutral horizontal input.
 $controls = Replace-Once $controls "g_Config.m_ClAvoidFreeze && HasLocalCharacter && Input.m_Direction != 0 &&" "g_Config.m_ClAvoidFreeze && HasLocalCharacter &&" "Avoid Freeze neutral-input prediction"
+# Continue correcting a shallow freeze-tile entry; stopping at the first pixel inside
+# the tile prevents the requested sub-half-tile penetration allowance.
+$controls = Replace-Once $controls "GetS1ndromFreezeTileIndex(LocalId, GameClient()->m_PredictedChar.m_Pos) < 0)" "true)" "Avoid Freeze shallow-entry continuation"
 
 $avoidChoiceOld = @'
 			const int OriginalDirection = Input.m_Direction;
