@@ -55,6 +55,9 @@ if(-not $controlsHeaderText.Contains("m_aS1ndromPixelWalkPulseTick")) {
 }
 
 $controls = Read-Utf8 $ControlsCpp
+# GitHub Windows runners can check out C++ files with CRLF while here-strings use LF.
+# Normalize before applying the multi-line Avoid Freeze transformation blocks.
+$controls = $controls.Replace("`r`n", "`n")
 
 # Clear step state on reset.
 $resetAnchor = "m_aS1ndromPixelWalkLastTick[Dummy] = -1;"
