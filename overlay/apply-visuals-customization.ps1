@@ -45,6 +45,11 @@ MACRO_CONFIG_INT(ClS1ndromVisualHighlightFriends, cl_s1ndrom_visual_highlight_fr
 MACRO_CONFIG_COL(ClS1ndromVisualFriendsColor, cl_s1ndrom_visual_friends_color, 6815631, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Dedicated friends visual color")
 MACRO_CONFIG_INT(ClS1ndromVisualHighlightFoes, cl_s1ndrom_visual_highlight_foes, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Use a dedicated color for marked foes")
 MACRO_CONFIG_COL(ClS1ndromVisualFoesColor, cl_s1ndrom_visual_foes_color, 16580495, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Dedicated marked foes visual color")
+MACRO_CONFIG_INT(ClS1ndromTeeAura, cl_s1ndrom_tee_aura, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Draw a cosmetic aura around the local tee")
+MACRO_CONFIG_INT(ClS1ndromTeeAuraStyle, cl_s1ndrom_tee_aura_style, 0, 0, 2, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Tee aura style: 0 rings, 1 orbit, 2 starburst")
+MACRO_CONFIG_COL(ClS1ndromTeeAuraColor, cl_s1ndrom_tee_aura_color, 12910492, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Local tee aura color")
+MACRO_CONFIG_INT(ClS1ndromTeeAuraOpacity, cl_s1ndrom_tee_aura_opacity, 85, 0, 100, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Local tee aura opacity")
+MACRO_CONFIG_INT(ClS1ndromTeeAuraSize, cl_s1ndrom_tee_aura_size, 100, 60, 160, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Local tee aura size percentage")
 '@
 if(-not $config.Contains("ClS1ndromVisualOutlineOpacity")) {
     $config = Replace-Once $config $configAnchor ($configAnchor + $NL + $configExtra.TrimEnd()) "existing S1ndrom palette config anchor"
@@ -75,7 +80,7 @@ $visualEnd += $visualEndMarker.Length
 $newVisuals = @'
 // S1ndrom neon visuals: configurable thick strokes, opacity and per-player colors.
 // This only decorates characters that the ordinary DDNet renderer already shows.
-	if(g_Config.m_ClS1ndromVisualOutline || g_Config.m_ClS1ndromVisualHalo || g_Config.m_ClS1ndromVisualTracers)
+	if(g_Config.m_ClS1ndromVisualOutline || g_Config.m_ClS1ndromVisualHalo || g_Config.m_ClS1ndromVisualTracers || g_Config.m_ClS1ndromTeeAura)
 	{
 		const int LocalId = GameClient()->m_Snap.m_LocalClientId;
 		const int DummyId = GameClient()->m_aLocalIds[!g_Config.m_ClDummy];
@@ -96,6 +101,10 @@ $newVisuals = @'
 		const float OutlineWidth = (float)g_Config.m_ClS1ndromVisualOutlineThickness;
 		const float HaloWidth = (float)g_Config.m_ClS1ndromVisualHaloThickness;
 		const float TracerWidth = (float)g_Config.m_ClS1ndromVisualTracerThickness;
+		const ColorRGBA TeeAuraColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromTeeAuraColor));
+		const float TeeAuraAlpha = std::clamp(g_Config.m_ClS1ndromTeeAuraOpacity / 100.0f, 0.0f, 1.0f);
+		const float TeeAuraScale = g_Config.m_ClS1ndromTeeAuraSize / 100.0f;
+		const float AuraPhase = Tick * 0.045f;
 
 		auto DrawThickSegments = [&](const IGraphics::CLineItem *pLines, int NumLines, float Width, const ColorRGBA &Color) {
 			if(Width <= 0.0f || Color.a <= 0.0f || NumLines <= 0)
@@ -129,6 +138,81 @@ $newVisuals = @'
 		};
 
 		Graphics()->TextureClear();
+
+		// Local tee aura: three selectable cosmetic styles, drawn in world space.
+		if(g_Config.m_ClS1ndromTeeAura && LocalId >= 0 && TeeAuraAlpha > 0.0f && ScreenRect.Inside(LocalPos))
+		{
+			constexpr int AuraSegments = 64;
+			const float BaseRadius = 43.0f * TeeAuraScale;
+			if(g_Config.m_ClS1ndromTeeAuraStyle == 0)
+			{
+				// Layered, softly pulsing neon rings.
+				for(int Layer = 0; Layer < 3; ++Layer)
+				{
+					IGraphics::CLineItem Ring[AuraSegments];
+					const float Radius = BaseRadius + (float)(Layer - 1) * 7.0f;
+					for(int Segment = 0; Segment < AuraSegments; ++Segment)
+					{
+						const float A = 2.0f * pi * Segment / AuraSegments + AuraPhase * (Layer % 2 == 0 ? 1.0f : -0.65f);
+						const float B = 2.0f * pi * (Segment + 1) / AuraSegments + AuraPhase * (Layer % 2 == 0 ? 1.0f : -0.65f);
+						const float PulseScale = 0.94f + 0.06f * std::sin(Tick * 0.12f + Layer);
+						Ring[Segment] = IGraphics::CLineItem(LocalPos + vec2(std::cos(A), std::sin(A)) * Radius * PulseScale,
+							LocalPos + vec2(std::cos(B), std::sin(B)) * Radius * PulseScale);
+					}
+					DrawThickSegments(Ring, AuraSegments, Layer == 1 ? 3.5f : 2.0f,
+						TeeAuraColor.WithAlpha(TeeAuraAlpha * (Layer == 1 ? 0.9f : 0.38f)));
+				}
+			}
+			else if(g_Config.m_ClS1ndromTeeAuraStyle == 1)
+			{
+				// Orbiting sparks with small cross-shaped glints.
+				for(int Particle = 0; Particle < 8; ++Particle)
+				{
+					const float A = AuraPhase * (Particle % 2 == 0 ? 1.0f : -1.0f) + 2.0f * pi * Particle / 8.0f;
+					const float Radius = BaseRadius + 5.0f * std::sin(AuraPhase * 1.7f + Particle);
+					const vec2 P = LocalPos + vec2(std::cos(A), std::sin(A)) * Radius;
+					const vec2 Tangent(-std::sin(A), std::cos(A));
+					IGraphics::CLineItem Spark[2] = {
+						IGraphics::CLineItem(P - Tangent * 5.0f, P + Tangent * 5.0f),
+						IGraphics::CLineItem(P - vec2(std::cos(A), std::sin(A)) * 4.0f, P + vec2(std::cos(A), std::sin(A)) * 4.0f)};
+					DrawThickSegments(Spark, 2, 2.8f, TeeAuraColor.WithAlpha(TeeAuraAlpha * 0.9f));
+				}
+				IGraphics::CLineItem Orbit[AuraSegments];
+				for(int Segment = 0; Segment < AuraSegments; ++Segment)
+				{
+					const float A = 2.0f * pi * Segment / AuraSegments - AuraPhase * 0.35f;
+					const float B = 2.0f * pi * (Segment + 1) / AuraSegments - AuraPhase * 0.35f;
+					Orbit[Segment] = IGraphics::CLineItem(LocalPos + vec2(std::cos(A), std::sin(A)) * BaseRadius,
+						LocalPos + vec2(std::cos(B), std::sin(B)) * BaseRadius);
+				}
+				DrawThickSegments(Orbit, AuraSegments, 1.8f, TeeAuraColor.WithAlpha(TeeAuraAlpha * 0.42f));
+			}
+			else
+			{
+				// Radial energy rays and an outer rotating ring.
+				IGraphics::CLineItem Rays[24];
+				for(int Ray = 0; Ray < 12; ++Ray)
+				{
+					const float A = 2.0f * pi * Ray / 12.0f + AuraPhase * 0.45f;
+					const vec2 Dir(std::cos(A), std::sin(A));
+					Rays[Ray * 2] = IGraphics::CLineItem(LocalPos + Dir * (BaseRadius * 0.62f), LocalPos + Dir * (BaseRadius * 0.82f));
+					const vec2 Side(-Dir.y, Dir.x);
+					const vec2 Tip = LocalPos + Dir * (BaseRadius * 0.82f);
+					Rays[Ray * 2 + 1] = IGraphics::CLineItem(Tip - Side * 3.0f, Tip + Side * 3.0f);
+				}
+				DrawThickSegments(Rays, 24, 2.5f, TeeAuraColor.WithAlpha(TeeAuraAlpha * 0.82f));
+				IGraphics::CLineItem Outer[AuraSegments];
+				for(int Segment = 0; Segment < AuraSegments; ++Segment)
+				{
+					const float A = 2.0f * pi * Segment / AuraSegments + AuraPhase * 0.55f;
+					const float B = 2.0f * pi * (Segment + 1) / AuraSegments + AuraPhase * 0.55f;
+					Outer[Segment] = IGraphics::CLineItem(LocalPos + vec2(std::cos(A), std::sin(A)) * BaseRadius,
+						LocalPos + vec2(std::cos(B), std::sin(B)) * BaseRadius);
+				}
+				DrawThickSegments(Outer, AuraSegments, 2.2f, TeeAuraColor.WithAlpha(TeeAuraAlpha * 0.55f));
+			}
+		}
+
 		for(int ClientId = 0; ClientId < MAX_CLIENTS; ++ClientId)
 		{
 			if(ClientId == LocalId || !IsPlayerInfoAvailable(ClientId))
@@ -214,7 +298,7 @@ Write-Utf8 $PlayersCpp $players
 # Expand the Visuals page into four manageable sub-pages instead of one crowded list.
 $ui = Read-Utf8 $SettingsCpp
 if(-not $ui.Contains("s_aVisualColorPickers[6]")) {
-    $ui = Replace-Once $ui "static CButtonContainer s_aTabs[4];" ("static CButtonContainer s_aTabs[4];" + $NL + $Tab + "static int s_VisualsSubTab = 0;" + $NL + $Tab + "static CButtonContainer s_aVisualTabs[4];" + $NL + $Tab + "static CButtonContainer s_aVisualColorPickers[6];") "S1ndrom Visuals sub-page state"
+    $ui = Replace-Once $ui "static CButtonContainer s_aTabs[4];" ("static CButtonContainer s_aTabs[4];" + $NL + $Tab + "static int s_VisualsSubTab = 0;" + $NL + $Tab + "static CButtonContainer s_aVisualTabs[5];" + $NL + $Tab + "static CButtonContainer s_aVisualColorPickers[7];") "S1ndrom Visuals sub-page state"
 }
 
 $oldVisualPage = @'
@@ -245,8 +329,11 @@ $newVisualPage = @'
 		TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[2], Localize("Tracers"), s_VisualsSubTab == 2, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 2;
-		if(DoButton_MenuTab(&s_aVisualTabs[3], Localize("Player colors"), s_VisualsSubTab == 3, &TabRow, IGraphics::CORNER_R))
+		TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
+		if(DoButton_MenuTab(&s_aVisualTabs[3], Localize("Player colors"), s_VisualsSubTab == 3, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 3;
+		if(DoButton_MenuTab(&s_aVisualTabs[4], Localize("Tee Aura"), s_VisualsSubTab == 4, &TabRow, IGraphics::CORNER_R))
+			s_VisualsSubTab = 4;
 
 		auto DrawVisualColor = [&](int Index, const char *pLabel, unsigned int *pColor, ColorRGBA DefaultColor) {
 			DoLine_ColorPicker(&s_aVisualColorPickers[Index], 25.0f, 13.0f, 5.0f, &MainView,
@@ -274,7 +361,7 @@ $newVisualPage = @'
 			DrawSlider(&g_Config.m_ClS1ndromVisualTracerOpacity, "Tracer opacity", 0, 100, "%");
 			DrawSlider(&g_Config.m_ClS1ndromVisualTracerThickness, "Tracer thickness", 1, 12, "px");
 		}
-		else
+		else if(s_VisualsSubTab == 3)
 		{
 			Ui()->DoLabel_AutoLineSize(Localize("Dedicated player colors override the individual effect colors."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
 			DrawCheckBox(&g_Config.m_ClS1ndromVisualHighlightDummy, "Highlight Dummy", "Use a dedicated color for your connected Dummy");
@@ -283,6 +370,14 @@ $newVisualPage = @'
 			DrawVisualColor(4, "Friends color", &g_Config.m_ClS1ndromVisualFriendsColor, ColorRGBA(0.12f, 1.0f, 0.50f, 1.0f));
 			DrawCheckBox(&g_Config.m_ClS1ndromVisualHighlightFoes, "Highlight Marked Enemies", "Use a dedicated color for players in your foes list");
 			DrawVisualColor(5, "Marked enemies color", &g_Config.m_ClS1ndromVisualFoesColor, ColorRGBA(1.0f, 0.12f, 0.18f, 1.0f));
+		}
+		else
+		{
+			DrawCheckBox(&g_Config.m_ClS1ndromTeeAura, "Enable Tee Aura", "Draw a cosmetic animated aura around your own tee");
+			DrawVisualColor(6, "Aura color", &g_Config.m_ClS1ndromTeeAuraColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraStyle, "Aura style (0 rings / 1 orbit / 2 starburst)", 0, 2, "");
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraOpacity, "Aura opacity", 0, 100, "%");
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraSize, "Aura size", 60, 160, "%");
 		}
 	}
 '@
