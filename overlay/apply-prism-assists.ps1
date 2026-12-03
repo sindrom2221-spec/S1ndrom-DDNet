@@ -384,7 +384,7 @@ $AssistSettings = @'
 '@
 if(-not $Settings.Contains("Hook Assist strength")) {
     $HookFovUiAnchor = 'DrawSlider(&g_Config.m_ClHookAimFov, "FOV angle", 5, 180, "°");'
-    $AvoidBindUiAnchor = 'DrawBind(3, "Avoid Freeze key", "toggle cl_avoid_freeze");'
+    $AvoidBindUiAnchor = 'DrawBind(3, "Avoid Freeze key", "toggle cl_avoid_freeze 0 1");'
     if($Settings.Contains($HookFovUiAnchor) -and $Settings.Contains($AvoidBindUiAnchor)) {
         $HookUiAddition = @'
 		DrawSlider(&g_Config.m_ClHookAimStrength, "Hook Assist strength", 1, 100, "%");
