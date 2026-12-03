@@ -40,6 +40,16 @@ MACRO_CONFIG_INT(ClS1ndromTrajectoryTicks, cl_s1ndrom_trajectory_ticks, 36, 8, 8
     Write-Utf8 $ConfigPath $config
 }
 
+// Make the FOV visible on first launch; the in-game checkbox can still turn it off.
+$fovConfigPattern = '(?m)^MACRO_CONFIG_INT\(ClHookAimShowFov, cl_hook_aim_show_fov, [01],'
+$fovConfigMatches = [regex]::Matches($config, $fovConfigPattern)
+if($fovConfigMatches.Count -ne 1) {
+    throw "Expected exactly one Hook Aim FOV visibility config declaration."
+}
+$config = [regex]::Replace($config, $fovConfigPattern, 'MACRO_CONFIG_INT(ClHookAimShowFov, cl_hook_aim_show_fov, 1,', 1)
+Write-Utf8 $ConfigPath $config
+
+
 # PixelWalk now emits a one-tick movement pulse for each key-down event.
 $controlsHeaderText = Read-Utf8 $ControlsHeaderPath
 $pixelHeaderAnchor = ([string][char]9 + "bool m_aS1ndromPixelWalkSuppress[NUM_DUMMIES]{};")
