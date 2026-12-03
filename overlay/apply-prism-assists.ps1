@@ -187,7 +187,7 @@ $Controls = $Controls.Substring(0, $HookStart) + $HookCode.TrimEnd() + $NL + $NL
 # Replace the stop/reverse-only Avoid Freeze block with bounded candidate prediction.
 $AvoidMarker = "if(g_Config.m_ClAvoidFreeze && HasLocalCharacter &&"
 $AvoidStart = $Controls.IndexOf($AvoidMarker, [StringComparison]::Ordinal)
-$PixelMarker = "// PixelWalk:"
+$PixelMarker = "if(!g_Config.m_ClPixelWalk)"
 $AvoidEnd = $Controls.IndexOf($PixelMarker, $AvoidStart, [StringComparison]::Ordinal)
 if($AvoidStart -lt 0 -or $AvoidEnd -lt $AvoidStart) {
     Write-Host "Avoid marker position: $AvoidStart; PixelWalk marker position: $AvoidEnd"
