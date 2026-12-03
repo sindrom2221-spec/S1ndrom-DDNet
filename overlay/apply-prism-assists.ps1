@@ -45,9 +45,6 @@ $StateAddition = @'
 	int m_S1ndromHookAimTarget = -1;
 	vec2 m_S1ndromHookAimOutput = vec2(0.0f, 0.0f);
 	vec2 m_S1ndromHookAimManual = vec2(0.0f, 0.0f);
-	bool m_aS1ndromAvoidHookOwned[NUM_DUMMIES]{};
-	int m_aS1ndromAvoidHookTicks[NUM_DUMMIES]{};
-	vec2 m_aS1ndromAvoidHookPoint[NUM_DUMMIES]{};
 '@
 if(-not $Header.Contains("m_S1ndromHookAimTarget")) {
     $Header = Replace-Once $Header $StateAnchor ($StateAnchor + $NL + $StateAddition.TrimEnd()) "S1ndrom Assist state anchor"
@@ -58,15 +55,12 @@ $ControlsPath = Join-Path $Root "src/game/client/components/controls.cpp"
 $Controls = Read-Utf8 $ControlsPath
 
 # Clear state on input reset; do not allow an owned hook to survive a client reset.
-if(-not $Controls.Contains("m_aS1ndromAvoidHookOwned[Dummy] = false;")) {
+if(-not $Controls.Contains("m_S1ndromHookAimTarget = -1;")) {
     $ResetAnchor = '	m_aS1ndromPixelWalkSuppress[Dummy] = false;'
     $ResetAddition = @'
 	m_S1ndromHookAimTarget = -1;
 	m_S1ndromHookAimOutput = vec2(0.0f, 0.0f);
 	m_S1ndromHookAimManual = vec2(0.0f, 0.0f);
-	m_aS1ndromAvoidHookOwned[Dummy] = false;
-	m_aS1ndromAvoidHookTicks[Dummy] = 0;
-	m_aS1ndromAvoidHookPoint[Dummy] = vec2(0.0f, 0.0f);
 '@
     $Controls = Replace-Once $Controls $ResetAnchor ($ResetAnchor + $NL + $ResetAddition.TrimEnd()) "S1ndrom reset state"
 }
@@ -209,42 +203,23 @@ $AvoidCode = @'
 	{
 		struct SPredictedPath
 		{
-			int m_Direction = 0;
-			bool m_Jump = false;
-			bool m_Hook = false;
 			bool m_Safe = false;
 			bool m_Unknown = false;
-			bool m_HookAttached = false;
 			int m_FirstHazard = -1;
 			float m_Progress = 0.0f;
-			vec2 m_HazardPosition = vec2(0.0f, 0.0f);
-			vec2 m_EndPosition = vec2(0.0f, 0.0f);
-			vec2 m_EndVelocity = vec2(0.0f, 0.0f);
-			vec2 m_HookPoint = vec2(0.0f, 0.0f);
 		};
 
 		const int PredictionTicks = std::clamp(g_Config.m_ClAvoidFreezeHorizon, 4, 24);
 		const vec2 StartPosition = GameClient()->m_PredictedChar.m_Pos;
 		const vec2 StartVelocity = GameClient()->m_PredictedChar.m_Vel;
-		const bool PhysicalHookPressed = Input.m_Hook != 0;
-		if(PhysicalHookPressed)
-		{
-			m_aS1ndromAvoidHookOwned[Dummy] = false;
-			m_aS1ndromAvoidHookTicks[Dummy] = 0;
-		}
 		int TravelDirection = Input.m_Direction;
 		if(TravelDirection == 0 && std::abs(StartVelocity.x) > 1.0f)
 			TravelDirection = StartVelocity.x > 0.0f ? 1 : -1;
 		if(TravelDirection == 0)
-			TravelDirection = StartVelocity.x < 0.0f ? -1 : 1;
+			TravelDirection = 1;
 
-		auto PredictPath = [&](int Direction, bool Jump, bool UseHook, vec2 HookPoint) {
+		auto PredictPath = [&](int Direction) {
 			SPredictedPath Path;
-			Path.m_Direction = Direction;
-			Path.m_Jump = Jump;
-			Path.m_Hook = UseHook;
-			Path.m_HookPoint = HookPoint;
-
 			CCharacterCore SimulatedCore = GameClient()->m_PredictedChar;
 			CWorldCore SimulatedWorld = GameClient()->m_PredictedWorld.m_Core;
 			CTeamsCore SimulatedTeams = GameClient()->m_PredictedWorld.m_Teams;
@@ -256,28 +231,15 @@ $AvoidCode = @'
 			for(int Tick = 1; Tick <= PredictionTicks; ++Tick)
 			{
 				CNetObj_PlayerInput SimulatedInput = Input;
+				// Avoid Freeze only changes horizontal direction. Jump and hook input
+				// remain exactly as supplied by the player.
 				SimulatedInput.m_Direction = Direction;
-				SimulatedInput.m_Jump = Input.m_Jump || (Jump && Tick == 1) ? 1 : 0;
-				if(UseHook && Tick <= 6)
-				{
-					SimulatedInput.m_Hook = 1;
-					const vec2 HookAim = HookPoint - SimulatedCore.m_Pos;
-					SimulatedInput.m_TargetX = round_to_int(HookAim.x);
-					SimulatedInput.m_TargetY = round_to_int(HookAim.y);
-				}
-				else if(UseHook)
-				{
-					SimulatedInput.m_Hook = 0;
-				}
 				SimulatedCore.m_Input = SimulatedInput;
 
 				const vec2 PreviousPosition = SimulatedCore.m_Pos;
 				SimulatedCore.Tick(true, false);
 				SimulatedCore.Move();
 				SimulatedCore.Quantize();
-
-				if(UseHook && SimulatedCore.m_HookState == HOOK_GRABBED && SimulatedCore.HookedPlayer() == -1)
-					Path.m_HookAttached = true;
 
 				const float TravelDistance = distance(PreviousPosition, SimulatedCore.m_Pos);
 				const int Samples = std::max(1, (int)std::ceil(TravelDistance / 4.0f));
@@ -297,7 +259,6 @@ $AvoidCode = @'
 						GameTile == TILE_DFREEZE || FrontTile == TILE_DFREEZE)
 					{
 						Path.m_FirstHazard = Tick;
-						Path.m_HazardPosition = SamplePosition;
 						break;
 					}
 
@@ -325,206 +286,65 @@ $AvoidCode = @'
 							if(Penetration >= 15.0f)
 							{
 								Path.m_FirstHazard = Tick;
-								Path.m_HazardPosition = SamplePosition;
 								break;
 							}
 						}
 					}
-
-					const float CornerRadius = CCharacterCore::PhysicalSize() / 3.0f;
-					for(float OffsetX : {-CornerRadius, CornerRadius})
-					{
-						for(float OffsetY : {-CornerRadius, CornerRadius})
-						{
-							const int CornerIndex = Collision()->GetPureMapIndex(SamplePosition + vec2(OffsetX, OffsetY));
-							if(CornerIndex >= 0 &&
-								(Collision()->GetTileIndex(CornerIndex) == TILE_DEATH ||
-								 Collision()->GetFrontTileIndex(CornerIndex) == TILE_DEATH))
-							{
-								Path.m_FirstHazard = Tick;
-								Path.m_HazardPosition = SamplePosition;
-								break;
-							}
-						}
-						if(Path.m_FirstHazard >= 0)
-							break;
-					}
-					if(Path.m_FirstHazard >= 0 || Path.m_Unknown)
-						break;
 				}
 
 				if(Path.m_FirstHazard >= 0 || Path.m_Unknown)
 					break;
 			}
 
-			Path.m_EndPosition = SimulatedCore.m_Pos;
-			Path.m_EndVelocity = SimulatedCore.m_Vel;
 			Path.m_Safe = Path.m_FirstHazard < 0 && !Path.m_Unknown;
-			Path.m_Progress = TravelDirection != 0 ?
-				(Path.m_EndPosition.x - StartPosition.x) * TravelDirection :
-				-Path.m_EndVelocity.y;
+			Path.m_Progress = (SimulatedCore.m_Pos.x - StartPosition.x) * TravelDirection;
 			return Path;
 		};
 
-		const SPredictedPath BasePath = PredictPath(Input.m_Direction, Input.m_Jump != 0, false, vec2(0.0f, 0.0f));
-		if(!BasePath.m_Safe && !BasePath.m_Unknown)
+		const int OriginalDirection = Input.m_Direction;
+		const SPredictedPath CurrentPath = PredictPath(OriginalDirection);
+		if(!CurrentPath.m_Safe && !CurrentPath.m_Unknown)
 		{
-			const float ImpactProgress = TravelDirection != 0 ?
-				(BasePath.m_HazardPosition.x - StartPosition.x) * TravelDirection : 0.0f;
-			const int OriginalDirection = Input.m_Direction;
-			const bool OriginalJump = Input.m_Jump != 0;
 			SPredictedPath BestPath;
 			bool HasSafePath = false;
 			bool BestPreservesRoute = false;
-			int BestCost = 1000000;
-
-			auto ConsiderPath = [&](const SPredictedPath &Candidate) {
-				if(!Candidate.m_Safe || (Candidate.m_Hook && !Candidate.m_HookAttached))
-					return;
-
-				const bool PreservesRoute = TravelDirection != 0 &&
-					Candidate.m_Direction * TravelDirection >= 0 &&
-					Candidate.m_Progress > ImpactProgress + 4.0f &&
-					Candidate.m_EndVelocity.x * TravelDirection >= -0.5f;
-				const int Cost = (Candidate.m_Direction == OriginalDirection ? 0 :
-					Candidate.m_Direction == 0 ? 3 :
-					Candidate.m_Direction == -OriginalDirection ? 5 : 4) +
-					(Candidate.m_Jump != OriginalJump ? 1 : 0) + (Candidate.m_Hook ? 2 : 0);
-
-				if(!HasSafePath || (PreservesRoute && !BestPreservesRoute) ||
-					(PreservesRoute == BestPreservesRoute &&
-						(Candidate.m_Progress > BestPath.m_Progress + 16.0f ||
-						 (std::abs(Candidate.m_Progress - BestPath.m_Progress) <= 16.0f && Cost < BestCost))))
-				{
-					BestPath = Candidate;
-					BestCost = Cost;
-					BestPreservesRoute = PreservesRoute;
-					HasSafePath = true;
-				}
-			};
+			int BestDirection = OriginalDirection;
+			int BestHazardTick = -1;
 
 			for(int Direction : {-1, 0, 1})
 			{
-				for(int JumpChoice = 0; JumpChoice <= (OriginalJump ? 0 : 1); ++JumpChoice)
+				const SPredictedPath Candidate = PredictPath(Direction);
+				if(Candidate.m_Unknown)
+					continue;
+
+				if(Candidate.m_Safe)
 				{
-					const bool Jump = OriginalJump || JumpChoice != 0;
-					ConsiderPath(PredictPath(Direction, Jump, false, vec2(0.0f, 0.0f)));
-				}
-			}
-
-			// Only search for an automatic recovery hook if ordinary movement and jump candidates fail.
-			if(!HasSafePath && !PhysicalHookPressed && !m_aS1ndromAvoidHookOwned[Dummy])
-			{
-				const float HookLength = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_HookLength;
-				const float Angles[] = {0.0f, -pi / 6.0f, pi / 6.0f, -pi / 3.0f, pi / 3.0f,
-					-pi / 2.0f, pi / 2.0f, -2.0f * pi / 3.0f, 2.0f * pi / 3.0f, pi};
-				vec2 HookPoints[6]{};
-				int HookPointCount = 0;
-
-				for(float Angle : Angles)
-				{
-					if(HookPointCount >= 6)
-						break;
-					const vec2 Ray(std::cos(Angle) * TravelDirection, std::sin(Angle));
-					vec2 HitPosition;
-					vec2 BeforeHitPosition;
-					int TeleNumber = 0;
-					const int Tile = Collision()->IntersectLineTeleHook(StartPosition,
-						StartPosition + Ray * HookLength, &HitPosition, &BeforeHitPosition, &TeleNumber);
-					if(Tile != TILE_SOLID || TeleNumber != 0 || distance(StartPosition, HitPosition) < 48.0f)
-						continue;
-
-					bool Duplicate = false;
-					for(int i = 0; i < HookPointCount; ++i)
-						if(distance(HookPoints[i], HitPosition) < 20.0f)
-							Duplicate = true;
-					if(Duplicate)
-						continue;
-
-					HookPoints[HookPointCount++] = HitPosition;
-				}
-
-				for(int i = 0; i < HookPointCount; ++i)
-				{
-					SPredictedPath Candidate = PredictPath(OriginalDirection, OriginalJump, true, HookPoints[i]);
-					if(Candidate.m_HookAttached)
-						ConsiderPath(Candidate);
-				}
-			}
-
-			if(HasSafePath)
-			{
-				Input.m_Direction = BestPath.m_Direction;
-				if(!OriginalJump && BestPath.m_Jump)
-					Input.m_Jump = 1;
-				if(BestPath.m_Hook)
-				{
-					Input.m_Hook = 1;
-					const vec2 HookAim = BestPath.m_HookPoint - StartPosition;
-					Input.m_TargetX = round_to_int(HookAim.x);
-					Input.m_TargetY = round_to_int(HookAim.y);
-					m_aS1ndromAvoidHookOwned[Dummy] = true;
-					m_aS1ndromAvoidHookTicks[Dummy] = 5;
-					m_aS1ndromAvoidHookPoint[Dummy] = BestPath.m_HookPoint;
-				}
-			}
-			else
-			{
-				// No safe action was found; choose the option that delays impact most.
-				SPredictedPath BestDelay;
-				bool HasDelay = false;
-				int DelayCost = 1000000;
-				for(int Direction : {-1, 0, 1})
-				{
-					const SPredictedPath Candidate = PredictPath(Direction, OriginalJump, false, vec2(0.0f, 0.0f));
-					if(Candidate.m_Unknown)
-						continue;
-					const int Cost = Direction == OriginalDirection ? 0 : Direction == 0 ? 3 : 5;
-					const int CandidateTick = Candidate.m_FirstHazard < 0 ? PredictionTicks + 1 : Candidate.m_FirstHazard;
-					const int BestTick = !HasDelay ? -1 : (BestDelay.m_FirstHazard < 0 ? PredictionTicks + 1 : BestDelay.m_FirstHazard);
-					if(!HasDelay || CandidateTick > BestTick || (CandidateTick == BestTick && Cost < DelayCost))
+					const bool PreservesRoute = Direction * TravelDirection >= 0 && Candidate.m_Progress > 0.0f;
+					if(!HasSafePath || (PreservesRoute && !BestPreservesRoute) ||
+						(PreservesRoute == BestPreservesRoute && Candidate.m_Progress > BestPath.m_Progress))
 					{
-						BestDelay = Candidate;
-						DelayCost = Cost;
-						HasDelay = true;
+						BestPath = Candidate;
+						BestDirection = Direction;
+						BestPreservesRoute = PreservesRoute;
+						HasSafePath = true;
 					}
 				}
-				if(HasDelay)
-					Input.m_Direction = BestDelay.m_Direction;
+				else if(!HasSafePath)
+				{
+					const int HazardTick = Candidate.m_FirstHazard < 0 ? PredictionTicks + 1 : Candidate.m_FirstHazard;
+					if(HazardTick > BestHazardTick)
+					{
+						BestHazardTick = HazardTick;
+						BestDirection = Direction;
+					}
+				}
 			}
-		}
 
-		// An Avoid Freeze hook has exclusive ownership for a short bounded pulse.
-		// Physical hook input always wins and cancels any synthetic ownership.
-		if(PhysicalHookPressed)
-		{
-			m_aS1ndromAvoidHookOwned[Dummy] = false;
-			m_aS1ndromAvoidHookTicks[Dummy] = 0;
-		}
-		else if(m_aS1ndromAvoidHookOwned[Dummy])
-		{
-			if(m_aS1ndromAvoidHookTicks[Dummy] > 0)
-			{
-				Input.m_Hook = 1;
-				const vec2 HookAim = m_aS1ndromAvoidHookPoint[Dummy] - GameClient()->m_PredictedChar.m_Pos;
-				Input.m_TargetX = round_to_int(HookAim.x);
-				Input.m_TargetY = round_to_int(HookAim.y);
-				--m_aS1ndromAvoidHookTicks[Dummy];
-			}
-			else
-			{
-				Input.m_Hook = 0;
-				m_aS1ndromAvoidHookOwned[Dummy] = false;
-				m_aS1ndromAvoidHookPoint[Dummy] = vec2(0.0f, 0.0f);
-			}
+			// Horizontal steering only: no synthetic jump, hook, or aim changes.
+			Input.m_Direction = BestDirection;
 		}
 	}
-	else
-	{
-		m_aS1ndromAvoidHookOwned[Dummy] = false;
-		m_aS1ndromAvoidHookTicks[Dummy] = 0;
-		m_aS1ndromAvoidHookPoint[Dummy] = vec2(0.0f, 0.0f);
-	}
+
 '@
 $Controls = $Controls.Substring(0, $AvoidStart) + $AvoidCode.TrimEnd() + $NL + $NL + $Controls.Substring($AvoidEnd)
 Write-Utf8 $ControlsPath $Controls
@@ -583,6 +403,6 @@ if(-not $Settings.Contains("Hook Assist strength")) {
     Write-Utf8 $SettingsPath $Settings
 }
 
-Write-Host "Installed the bounded multi-candidate Avoid Freeze predictor and smoothed predictive Hook Assist."
-Write-Host "Avoid Freeze evaluates movement/jump options first and only searches a short wall-hook recovery when needed."
+Write-Host "Installed horizontal-steering-only Avoid Freeze and smoothed predictive Hook Assist."
+Write-Host "Avoid Freeze only adjusts horizontal direction; it never creates jump or hook input."
 Write-Host "Hook Assist only adjusts aim while the physical Hook button is held; it never initiates a hook."
