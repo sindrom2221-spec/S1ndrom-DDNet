@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: s1ndrom-windows-${{ github.ref }}
+  group: s1ndrom-windows-rebuild-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
