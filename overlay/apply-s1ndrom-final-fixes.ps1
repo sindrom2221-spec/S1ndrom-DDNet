@@ -84,9 +84,7 @@ $playersRenderReplacement = @'
 		RenderPlayer(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, &aRenderInfo[RenderLastId], RenderLastId);
 	}
 
-	// World-space overlays must be drawn before the renderer switches to UI coordinates.
-	GameClient()->m_Controls.RenderS1ndromFov();
-	GameClient()->m_Controls.RenderS1ndromTrajectory();
+	// The S1ndrom overlays are drawn after the complete world component pass below.
 }
 '@
 if(-not $players.Contains("m_Controls.RenderS1ndromTrajectory();")) {
@@ -263,7 +261,7 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 			"toggle cl_hook_aim",
 			"toggle cl_hook_aim_show_fov",
 			"toggle cl_pixel_walk",
-			"toggle cl_avoid_freeze",
+			"toggle cl_avoid_freeze 0 1",
 			"toggle cl_auto_aled",
 			"+toggle cl_dummy_hammer 1 0"};
 		for(int i = 0; i < 6; ++i)
@@ -348,7 +346,7 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 		DrawBind(2, "PixelWalk key", "toggle cl_pixel_walk");
 		MainView.HSplitTop(8.0f, nullptr, &MainView);
 		DrawCheckBox(&g_Config.m_ClAvoidFreeze, "Avoid Freeze", "Predicts entry and stops or reverses before the tee centre reaches 15 px into a 32 px freeze tile");
-		DrawBind(3, "Avoid Freeze key", "toggle cl_avoid_freeze");
+		DrawBind(3, "Avoid Freeze key", "toggle cl_avoid_freeze 0 1");
 		DrawCheckBox(&g_Config.m_ClS1ndromShowTrajectory, "Show trajectory", "Draw predicted horizontal movement in cyan and falling path in orange");
 		DrawSlider(&g_Config.m_ClS1ndromTrajectoryTicks, "Trajectory length", 8, 80, Localize("ticks"));
 	}
@@ -364,5 +362,26 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 }
 '@
 Write-Utf8 $SettingsCpp $ui
+
+// Draw overlays after every world component so no map/player layer can cover them.
+$gameClient = Read-Utf8 $GameClientCpp
+$gameRenderAnchor = @'
+	// render all systems
+	for(auto &pComponent : m_vpAll)
+		pComponent->OnRender();
+'@
+$gameRenderReplacement = @'
+	// render all systems
+	for(auto &pComponent : m_vpAll)
+		pComponent->OnRender();
+
+	// The world camera mapping is still active here; render S1ndrom overlays last.
+	m_Controls.RenderS1ndromFov();
+	m_Controls.RenderS1ndromTrajectory();
+'@
+if(-not $gameClient.Contains("m_Controls.RenderS1ndromTrajectory();")) {
+    $gameClient = Replace-Once $gameClient $gameRenderAnchor $gameRenderReplacement "late world-space S1ndrom overlay pass"
+    Write-Utf8 $GameClientCpp $gameClient
+}
 
 Write-Host "Applied S1ndrom render, movement, Auto Aled and tabbed key-binding fixes."
