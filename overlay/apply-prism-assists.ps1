@@ -190,6 +190,13 @@ $AvoidStart = $Controls.IndexOf($AvoidMarker, [StringComparison]::Ordinal)
 $PixelMarker = "// PixelWalk:"
 $AvoidEnd = $Controls.IndexOf($PixelMarker, $AvoidStart, [StringComparison]::Ordinal)
 if($AvoidStart -lt 0 -or $AvoidEnd -lt $AvoidStart) {
+    Write-Host "Avoid marker position: $AvoidStart; PixelWalk marker position: $AvoidEnd"
+    $DebugLines = $Controls -split "`n"
+    for($i = 0; $i -lt $DebugLines.Length; $i++) {
+        if($DebugLines[$i].Contains("ClAvoidFreeze") -or $DebugLines[$i].Contains("PixelWalk") -or $DebugLines[$i].Contains("S1ndromMovementAssist")) {
+            Write-Host ("CONTROLS {0}: {1}" -f ($i + 1), $DebugLines[$i])
+        }
+    }
     throw "Could not locate the existing Avoid Freeze block."
 }
 $AvoidStart = $Controls.LastIndexOf($NL, $AvoidStart) + $NL.Length
