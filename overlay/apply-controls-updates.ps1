@@ -121,9 +121,6 @@ $lastDirection = $controls.IndexOf($directionEnd, $firstDirection, [StringCompar
 if($firstDirection -lt 0 -or $firstDirection -ge $snapInputEnd -or $lastDirection -lt $firstDirection -or $lastDirection -ge $snapInputEnd) {
     throw "Could not find the left/right direction statements inside SnapInput."
 }
-if($controls.IndexOf($directionStart, $firstDirection + $directionStart.Length, [StringComparison]::Ordinal) -lt $snapInputEnd) {
-    throw "Found more than one left/right direction block inside SnapInput."
-}
 $directionLogic = @'
 		const int Dummy = g_Config.m_ClDummy;
 		m_aInputData[Dummy].m_Direction = 0;
