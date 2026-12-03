@@ -95,6 +95,61 @@ if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
 # Avoid Freeze should give the stop/reverse path two simulation ticks to react,
 # while still waiting for the tee centre to reach the requested half-tile depth.
 $controls = Read-Utf8 $ControlsCpp
+
+# Draw the FOV from the live mouse aim vector and use hook reach (not laser reach).
+$fovStartMarker = "void CControls::RenderS1ndromFov()"
+$fovEndMarker = "void CControls::RenderS1ndromTrajectory()"
+$fovStart = $controls.IndexOf($fovStartMarker, [StringComparison]::Ordinal)
+$fovEnd = $controls.IndexOf($fovEndMarker, $fovStart, [StringComparison]::Ordinal)
+if($fovStart -lt 0 -or $fovEnd -lt $fovStart) {
+    throw "Could not locate S1ndrom FOV function for correction."
+}
+$newFov = @'
+void CControls::RenderS1ndromFov()
+{
+	if(!g_Config.m_ClHookAimShowFov ||
+		(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK) ||
+		!GameClient()->m_Snap.m_pLocalCharacter || GameClient()->m_Snap.m_SpecInfo.m_Active)
+		return;
+
+	const int Dummy = g_Config.m_ClDummy;
+	const vec2 Origin = GameClient()->m_LocalCharacterPos;
+	vec2 Aim = m_aMousePos[Dummy];
+	if(length(Aim) < 0.001f)
+		Aim = vec2(1.0f, 0.0f);
+	Aim = normalize(Aim);
+
+	const float HalfAngle = std::clamp((float)g_Config.m_ClHookAimFov, 5.0f, 180.0f) * pi / 360.0f;
+	const float HookReach = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_HookLength;
+	constexpr int ArcSegments = 48;
+	auto DirectionAt = [&](float Angle) {
+		const float CosAngle = std::cos(Angle);
+		const float SinAngle = std::sin(Angle);
+		return vec2(Aim.x * CosAngle - Aim.y * SinAngle, Aim.x * SinAngle + Aim.y * CosAngle);
+	};
+
+	IGraphics::CLineItem Lines[ArcSegments + 2];
+	Lines[0] = IGraphics::CLineItem(Origin, Origin + DirectionAt(-HalfAngle) * HookReach);
+	Lines[1] = IGraphics::CLineItem(Origin, Origin + DirectionAt(HalfAngle) * HookReach);
+	for(int i = 0; i < ArcSegments; ++i)
+	{
+		const float AngleA = -HalfAngle + 2.0f * HalfAngle * i / ArcSegments;
+		const float AngleB = -HalfAngle + 2.0f * HalfAngle * (i + 1) / ArcSegments;
+		Lines[2 + i] = IGraphics::CLineItem(Origin + DirectionAt(AngleA) * HookReach, Origin + DirectionAt(AngleB) * HookReach);
+	}
+
+	Graphics()->LinesBegin();
+	Graphics()->SetColor(ColorRGBA(0.05f, 0.95f, 1.0f, 1.0f));
+	Graphics()->LinesDraw(Lines, ArcSegments + 2);
+	IGraphics::CLineItem CenterLine(Origin, Origin + Aim * HookReach);
+	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
+	Graphics()->LinesDraw(&CenterLine, 1);
+	Graphics()->LinesEnd();
+	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+}
+
+'@
+$controls = $controls.Remove($fovStart, $fovEnd - $fovStart).Insert($fovStart, $newFov.TrimEnd() + $NL + $NL)
 $controls = Replace-Once $controls "if(CurrentHit >= 0 && CurrentHit <= 1)" "if(CurrentHit >= 0 && CurrentHit <= 8)" "Avoid Freeze full prediction reaction window"
 
 # Let a continuous wall of neighbouring freeze cells count as one passage.
