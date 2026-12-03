@@ -149,13 +149,9 @@ if(-not $ui.Contains("Auto Hammer key")) {
     $newCommand = $Tab + $Tab + '"+toggle cl_dummy_hammer 1 0",' + $NL + $Tab + $Tab + '"toggle cl_s1ndrom_auto_hammer 0 1"' + $NL + $Tab + $Tab + '};'
     $ui = Replace-Once $ui $oldCommand $newCommand "bind command list"
     $ui = Replace-Once $ui "for(int i = 0; i < 6; ++i)" "for(int i = 0; i < 7; ++i)" "bind initialization loop"
-    $bindUiAnchor = @'
-		DrawBind(5, "Dummy fast hammer key", "+toggle cl_dummy_hammer 1 0");
-		Ui()->DoToolTip(&s_aBindReaders[5], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
-'@
+    $bindUiAnchor = 'DrawBind(5, "Dummy fast hammer key", "+toggle cl_dummy_hammer 1 0");'
     $bindUiAddition = @'
 		DrawBind(5, "Dummy fast hammer key", "+toggle cl_dummy_hammer 1 0");
-		Ui()->DoToolTip(&s_aBindReaders[5], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
 		MainView.HSplitTop(8.0f, nullptr, &MainView);
 		DrawCheckBox(&g_Config.m_ClS1ndromAutoHammer, "Auto Hammer", "When firing with Gun, switch to Hammer for one swing and automatically return to Gun");
 		DrawBind(6, "Auto Hammer key", "toggle cl_s1ndrom_auto_hammer 0 1");
