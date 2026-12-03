@@ -103,58 +103,9 @@ if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
     $controls = Replace-Once $controls $inputAnchor $inputReplacement "ConKeyInputState movement interception"
 }
 
-# Replace ordinary held-direction assignment with ordinary movement or one-tick pulses.
-$directionStart = "if(m_aInputDirectionLeft[g_Config.m_ClDummy] && !m_aInputDirectionRight[g_Config.m_ClDummy])"
-$directionEnd = "m_aInputData[g_Config.m_ClDummy].m_Direction = 1;"
-# The same left/right test also appears in the movement-assist implementation.
-# Restrict this edit to SnapInput so the earlier helper is never modified.
-$snapInputStart = $controls.IndexOf("int CControls::SnapInput(", [StringComparison]::Ordinal)
-if($snapInputStart -lt 0) {
-    throw "Could not find the SnapInput function."
-}
-$snapInputEnd = $controls.IndexOf("void CControls::OnRender()", $snapInputStart, [StringComparison]::Ordinal)
-if($snapInputEnd -lt $snapInputStart) {
-    throw "Could not find the end of SnapInput."
-}
-$firstDirection = $controls.IndexOf($directionStart, $snapInputStart, [StringComparison]::Ordinal)
-$lastDirection = $controls.IndexOf($directionEnd, $firstDirection, [StringComparison]::Ordinal)
-if($firstDirection -lt 0 -or $firstDirection -ge $snapInputEnd -or $lastDirection -lt $firstDirection -or $lastDirection -ge $snapInputEnd) {
-    throw "Could not find the left/right direction statements inside SnapInput."
-}
-$directionLogic = @'
-		const int Dummy = g_Config.m_ClDummy;
-		m_aInputData[Dummy].m_Direction = 0;
-		if(!g_Config.m_ClPixelWalk)
-		{
-			if(m_aInputDirectionLeft[Dummy] && !m_aInputDirectionRight[Dummy])
-				m_aInputData[Dummy].m_Direction = -1;
-			if(!m_aInputDirectionLeft[Dummy] && m_aInputDirectionRight[Dummy])
-				m_aInputData[Dummy].m_Direction = 1;
-			m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
-			m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
-			m_aS1ndromPixelWalkStepPending[Dummy] = false;
-		}
-		else
-		{
-			const int CurrentTick = Client()->GameTick(Dummy);
-			if(m_aS1ndromPixelWalkPulseTick[Dummy] != CurrentTick)
-			{
-				m_aS1ndromPixelWalkPulseTick[Dummy] = -1;
-				m_aS1ndromPixelWalkPulseDirection[Dummy] = 0;
-				if(m_aS1ndromPixelWalkStepPending[Dummy])
-				{
-					m_aS1ndromPixelWalkPulseTick[Dummy] = CurrentTick;
-					m_aS1ndromPixelWalkPulseDirection[Dummy] = m_aS1ndromPixelWalkQueuedDirection[Dummy];
-					m_aS1ndromPixelWalkStepPending[Dummy] = false;
-				}
-			}
-			if(m_aS1ndromPixelWalkPulseTick[Dummy] == CurrentTick)
-				m_aInputData[Dummy].m_Direction = m_aS1ndromPixelWalkPulseDirection[Dummy];
-		}
-'@
-$endAfter = $lastDirection + $directionEnd.Length
-$controls = $controls.Remove($firstDirection, $endAfter - $firstDirection).Insert($firstDirection, $directionLogic.TrimEnd())
-
+# Keep the pinned TClient SnapInput direction block intact. The assist layer
+# owns movement decisions separately; rewriting the shared left/right anchor
+# can target the helper before SnapInput and unbalance the surrounding function.
 
 # Avoid Freeze: predict the moment the center of the Tee has penetrated about half a tile.
 $sampleCondition = "if(GetS1ndromFreezeTileIndex(ClientId, SamplePos) >= 0)"
