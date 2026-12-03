@@ -61,7 +61,6 @@ $gameClient = Read-Utf8 $GameClientCpp
 $controlsHeader = Read-Utf8 $ControlsHeaderPath
 $publicAnchor = "	void ResetInput(int Dummy);"
 $publicMethods = @'
-	void RenderS1ndromFov();
 	void RenderS1ndromTrajectory();
 '@
 if(-not $controlsHeader.Contains("void RenderS1ndromTrajectory();")) {
