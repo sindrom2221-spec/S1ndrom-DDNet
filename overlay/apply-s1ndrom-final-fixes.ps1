@@ -364,7 +364,7 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 '@
 Write-Utf8 $SettingsCpp $ui
 
-// Enable the FOV by default on startup. The settings checkbox can still disable it for this session.
+# FOV default is set in the generated config declaration; saved user settings remain respected.
 
 
 # Draw overlays after every world component so no map/player layer can cover them.
