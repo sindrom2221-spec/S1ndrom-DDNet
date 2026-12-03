@@ -132,8 +132,8 @@ if(-not $ui.Contains("Auto Hammer key")) {
 '@
     $ui = Replace-Once $ui $oldBinds $newBinds "bind slot array"
     $ui = Replace-Once $ui "const char *apCommands[6] = {" "const char *apCommands[7] = {" "bind command array"
-    $oldCommand = $Tab + $Tab + '" +toggle cl_dummy_hammer 1 0"' + $NL + $Tab + $Tab + "};"
-    $newCommand = $Tab + $Tab + '" +toggle cl_dummy_hammer 1 0",' + $NL + $Tab + $Tab + '"toggle cl_s1ndrom_auto_hammer 0 1"' + $NL + $Tab + $Tab + "};"
+    $oldCommand = $Tab + $Tab + '"+toggle cl_dummy_hammer 1 0"};'
+    $newCommand = $Tab + $Tab + '"+toggle cl_dummy_hammer 1 0",' + $NL + $Tab + $Tab + '"toggle cl_s1ndrom_auto_hammer 0 1"' + $NL + $Tab + $Tab + '};'
     $ui = Replace-Once $ui $oldCommand $newCommand "bind command list"
     $ui = Replace-Once $ui "for(int i = 0; i < 6; ++i)" "for(int i = 0; i < 7; ++i)" "bind initialization loop"
     $bindUiAnchor = @'
