@@ -203,7 +203,8 @@ $AvoidStart = $Controls.LastIndexOf($NL, $AvoidStart) + $NL.Length
 $AvoidCode = @'
 	if(g_Config.m_ClAvoidFreeze && HasLocalCharacter &&
 		!GameClient()->m_PredictedChar.m_Super && !GameClient()->m_PredictedChar.m_Invincible &&
-		!GameClient()->m_PredictedChar.m_DeepFrozen && !GameClient()->m_PredictedChar.m_LiveFrozen &&
+		!GameClient()->m_PredictedChar.m_IsInFreeze &&
+		!GameClient()->m_aClients[LocalId].m_DeepFrozen && !GameClient()->m_aClients[LocalId].m_LiveFrozen &&
 		GameClient()->m_PredictedChar.m_FreezeEnd <= 0)
 	{
 		struct SPredictedPath
@@ -282,7 +283,7 @@ $AvoidCode = @'
 				const int Samples = std::max(1, (int)std::ceil(TravelDistance / 4.0f));
 				for(int Sample = 1; Sample <= Samples; ++Sample)
 				{
-					const vec2 SamplePosition = mix(PreviousPosition, SimulatedCore.m_Pos, Sample / (float)Samples);
+					const vec2 SamplePosition = PreviousPosition + (SimulatedCore.m_Pos - PreviousPosition) * (Sample / (float)Samples);
 					const int MapIndex = Collision()->GetPureMapIndex(SamplePosition);
 					if(MapIndex < 0)
 					{
