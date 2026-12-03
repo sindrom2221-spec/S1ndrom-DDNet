@@ -4,6 +4,15 @@ $Root = Join-Path $env:GITHUB_WORKSPACE "ddnet-source"
 $NL = [string][char]10
 $CRLF = [string][char]13 + $NL
 
+# Some pinned TClient base revisions do not contain the optional native TClient tab.
+# Keep the existing standalone S1ndrom page on those revisions instead of partially
+# rewriting the settings menu and then failing on a missing source file.
+$TClientMenuPath = Join-Path $Root "src/game/client/components/tclient/menus_tclient.cpp"
+if(-not (Test-Path $TClientMenuPath)) {
+    Write-Host "Pinned base has no native TClient menu source; preserving the standalone S1ndrom page."
+    return
+}
+
 function Read-Utf8([string]$Path) {
     return [IO.File]::ReadAllText($Path).Replace($CRLF, $NL)
 }
