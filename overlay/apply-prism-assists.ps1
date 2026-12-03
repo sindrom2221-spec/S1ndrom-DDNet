@@ -218,9 +218,17 @@ $AvoidCode = @'
 		const int PredictionTicks = std::clamp(g_Config.m_ClAvoidFreezeHorizon, 4, 24);
 		const vec2 StartPosition = GameClient()->m_PredictedChar.m_Pos;
 		const vec2 StartVelocity = GameClient()->m_PredictedChar.m_Vel;
+		const bool PhysicalHookPressed = Input.m_Hook != 0;
+		if(PhysicalHookPressed)
+		{
+			m_aS1ndromAvoidHookOwned[Dummy] = false;
+			m_aS1ndromAvoidHookTicks[Dummy] = 0;
+		}
 		int TravelDirection = Input.m_Direction;
 		if(TravelDirection == 0 && std::abs(StartVelocity.x) > 1.0f)
 			TravelDirection = StartVelocity.x > 0.0f ? 1 : -1;
+		if(TravelDirection == 0)
+			TravelDirection = StartVelocity.x < 0.0f ? -1 : 1;
 
 		auto PredictPath = [&](int Direction, bool Jump, bool UseHook, vec2 HookPoint) {
 			SPredictedPath Path;
@@ -397,7 +405,7 @@ $AvoidCode = @'
 			}
 
 			// Only search for an automatic recovery hook if ordinary movement and jump candidates fail.
-			if(!HasSafePath && !Input.m_Hook && TravelDirection != 0)
+			if(!HasSafePath && !PhysicalHookPressed && !m_aS1ndromAvoidHookOwned[Dummy])
 			{
 				const float HookLength = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_HookLength;
 				const float Angles[] = {0.0f, -pi / 6.0f, pi / 6.0f, -pi / 3.0f, pi / 3.0f,
@@ -480,7 +488,7 @@ $AvoidCode = @'
 
 		// An Avoid Freeze hook has exclusive ownership for a short bounded pulse.
 		// Physical hook input always wins and cancels any synthetic ownership.
-		if(Input.m_Hook && !m_aS1ndromAvoidHookOwned[Dummy])
+		if(PhysicalHookPressed)
 		{
 			m_aS1ndromAvoidHookOwned[Dummy] = false;
 			m_aS1ndromAvoidHookTicks[Dummy] = 0;
