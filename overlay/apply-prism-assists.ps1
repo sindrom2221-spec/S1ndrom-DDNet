@@ -561,7 +561,25 @@ $AssistSettings = @'
 
 '@
 if(-not $Settings.Contains("Hook Assist strength")) {
-    $Settings = Replace-Once $Settings $HammerAnchor ($AssistSettings + $HammerAnchor) "S1ndrom Assist UI anchor"
+    $HookFovUiAnchor = 'DrawSlider(&g_Config.m_ClHookAimFov, "FOV angle", 5, 180, "°");'
+    $AvoidBindUiAnchor = 'DrawBind(3, "Avoid Freeze key", "toggle cl_avoid_freeze");'
+    if($Settings.Contains($HookFovUiAnchor) -and $Settings.Contains($AvoidBindUiAnchor)) {
+        $HookUiAddition = @'
+		DrawSlider(&g_Config.m_ClHookAimStrength, "Hook Assist strength", 1, 100, "%");
+		DrawSlider(&g_Config.m_ClHookAimPrediction, "Hook target lead", 0, 12, Localize("ticks"));
+'@
+        $AvoidUiAddition = @'
+		DrawSlider(&g_Config.m_ClAvoidFreezeHorizon, "Avoid horizon", 4, 24, Localize("ticks"));
+'@
+        $Settings = Replace-Once $Settings $HookFovUiAnchor ($HookFovUiAnchor + $NL + $HookUiAddition.TrimEnd()) "Hook Assist Aim tab controls"
+        $Settings = Replace-Once $Settings $AvoidBindUiAnchor ($AvoidBindUiAnchor + $NL + $AvoidUiAddition.TrimEnd()) "Avoid Freeze Movement tab controls"
+    }
+    elseif($Settings.Contains($HammerAnchor)) {
+        $Settings = Replace-Once $Settings $HammerAnchor ($AssistSettings + $HammerAnchor) "S1ndrom Assist UI anchor"
+    }
+    else {
+        throw "Could not locate a supported S1ndrom settings layout for Assist controls."
+    }
     Write-Utf8 $SettingsPath $Settings
 }
 
