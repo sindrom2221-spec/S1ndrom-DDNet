@@ -24,6 +24,13 @@ function Replace-Once([string]$Text, [string]$Old, [string]$New, [string]$Label)
 
 # New hammer interval: 1 means request a dummy hammer input every game tick.
 $config = Read-Utf8 $ConfigPath
+# Make Hook Aim FOV visible by default; the player can still toggle it in S1ndrom settings.
+$fovConfigPattern = '(?m)^MACRO_CONFIG_INT\(ClHookAimShowFov, cl_hook_aim_show_fov, [01],'
+if([regex]::Matches($config, $fovConfigPattern).Count -ne 1) {
+    throw "Expected one Hook Aim FOV config declaration before setting its default."
+}
+$config = [regex]::Replace($config, $fovConfigPattern, 'MACRO_CONFIG_INT(ClHookAimShowFov, cl_hook_aim_show_fov, 1,', 1)
+Write-Utf8 $ConfigPath $config
 $configAnchor = 'MACRO_CONFIG_INT(ClPixelWalk, cl_pixel_walk, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Only apply horizontal movement every other game tick for fine control")'
 if(-not $config.Contains("ClS1ndromDummyHammerInterval")) {
     $config = Replace-Once $config $configAnchor ($configAnchor + $NL + 'MACRO_CONFIG_INT(ClS1ndromDummyHammerInterval, cl_s1ndrom_dummy_hammer_interval, 1, 1, 25, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Game ticks between automatic dummy hammer inputs; 1 is fastest")') "PixelWalk config anchor"
@@ -35,6 +42,9 @@ if(-not $config.Contains("ClS1ndromShowTrajectory")) {
     $trajectorySettings = @'
 MACRO_CONFIG_INT(ClS1ndromShowTrajectory, cl_s1ndrom_show_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show local movement and fall trajectory")
 MACRO_CONFIG_INT(ClS1ndromTrajectoryTicks, cl_s1ndrom_trajectory_ticks, 36, 8, 80, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Number of local movement prediction ticks to draw")
+MACRO_CONFIG_INT(ClS1ndromHotkeys, cl_s1ndrom_hotkeys, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show active S1ndrom hotkeys window")
+MACRO_CONFIG_INT(ClS1ndromHotkeysX, cl_s1ndrom_hotkeys_x, 18, 0, 10000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Active hotkeys window horizontal position")
+MACRO_CONFIG_INT(ClS1ndromHotkeysY, cl_s1ndrom_hotkeys_y, 110, 0, 10000, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Active hotkeys window vertical position")
 '@
     $config = Replace-Once $config $trajectoryAnchor ($trajectoryAnchor + $NL + $trajectorySettings.TrimEnd()) "trajectory config anchor"
     Write-Utf8 $ConfigPath $config
