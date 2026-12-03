@@ -106,13 +106,23 @@ if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
 # Replace ordinary held-direction assignment with ordinary movement or one-tick pulses.
 $directionStart = "if(m_aInputDirectionLeft[g_Config.m_ClDummy] && !m_aInputDirectionRight[g_Config.m_ClDummy])"
 $directionEnd = "m_aInputData[g_Config.m_ClDummy].m_Direction = 1;"
-$firstDirection = $controls.IndexOf($directionStart, [StringComparison]::Ordinal)
-$lastDirection = $controls.IndexOf($directionEnd, [StringComparison]::Ordinal)
-if($firstDirection -lt 0 -or $lastDirection -lt $firstDirection) {
-    throw "Could not find the left/right direction statements in SnapInput."
+# The same left/right test also appears in the movement-assist implementation.
+# Restrict this edit to SnapInput so the earlier helper is never modified.
+$snapInputStart = $controls.IndexOf("int CControls::SnapInput(", [StringComparison]::Ordinal)
+if($snapInputStart -lt 0) {
+    throw "Could not find the SnapInput function."
 }
-if($controls.IndexOf($directionStart, $firstDirection + $directionStart.Length, [StringComparison]::Ordinal) -ge 0) {
-    throw "Found more than one left/right direction block in SnapInput."
+$snapInputEnd = $controls.IndexOf("void CControls::OnRender()", $snapInputStart, [StringComparison]::Ordinal)
+if($snapInputEnd -lt $snapInputStart) {
+    throw "Could not find the end of SnapInput."
+}
+$firstDirection = $controls.IndexOf($directionStart, $snapInputStart, [StringComparison]::Ordinal)
+$lastDirection = $controls.IndexOf($directionEnd, $firstDirection, [StringComparison]::Ordinal)
+if($firstDirection -lt 0 -or $firstDirection -ge $snapInputEnd -or $lastDirection -lt $firstDirection -or $lastDirection -ge $snapInputEnd) {
+    throw "Could not find the left/right direction statements inside SnapInput."
+}
+if($controls.IndexOf($directionStart, $firstDirection + $directionStart.Length, [StringComparison]::Ordinal) -lt $snapInputEnd) {
+    throw "Found more than one left/right direction block inside SnapInput."
 }
 $directionLogic = @'
 		const int Dummy = g_Config.m_ClDummy;
