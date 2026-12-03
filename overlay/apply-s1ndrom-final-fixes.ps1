@@ -56,24 +56,34 @@ if($players.Contains($playerFovCall)) {
 }
 
 $gameClient = Read-Utf8 $GameClientCpp
-if(-not $gameClient.Contains("m_Controls.RenderS1ndromFov();")) {
-    $renderMarker = @'
+# Render S1ndrom overlays after the component pass. TClient's component list
+# does not expose a public m_Outlines member, so do not depend on it.
+$controlsHeader = Read-Utf8 $ControlsHeaderPath
+$publicAnchor = "	void ResetInput(int Dummy);"
+$publicMethods = @'
+	void RenderS1ndromFov();
+	void RenderS1ndromTrajectory();
+'@
+if(-not $controlsHeader.Contains("void RenderS1ndromTrajectory();")) {
+    $controlsHeader = Replace-Once $controlsHeader $publicAnchor ($publicAnchor + $NL + $publicMethods.TrimEnd()) "public S1ndrom render declarations"
+    Write-Utf8 $ControlsHeaderPath $controlsHeader
+}
+
+$gameClient = Read-Utf8 $GameClientCpp
+$renderMarker = @'
 	for(auto &pComponent : m_vpAll)
 		pComponent->OnRender();
 '@
-    $renderReplacement = @'
+$renderReplacement = @'
 	for(auto &pComponent : m_vpAll)
-	{
 		pComponent->OnRender();
-		// Draw above foreground map layers and outlines so the sector stays visible.
-		if(pComponent == &m_Outlines)
-		{
-			m_Controls.RenderS1ndromFov();
-			m_Controls.RenderS1ndromTrajectory();
-		}
-	}
+
+	// Draw overlays after all world components so the FOV and trajectory stay visible.
+	m_Controls.RenderS1ndromFov();
+	m_Controls.RenderS1ndromTrajectory();
 '@
-    $gameClient = Replace-Once $gameClient $renderMarker $renderReplacement "late world-layer FOV and trajectory render point"
+if(-not $gameClient.Contains("m_Controls.RenderS1ndromTrajectory();")) {
+    $gameClient = Replace-Once $gameClient $renderMarker $renderReplacement "post-component S1ndrom render calls"
     Write-Utf8 $GameClientCpp $gameClient
 }
 
