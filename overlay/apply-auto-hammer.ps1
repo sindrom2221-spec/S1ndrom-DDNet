@@ -38,6 +38,7 @@ $header = Read-Utf8 $ControlsHeaderPath
 $stateAnchor = $Tab + "bool m_aS1ndromPixelWalkStepPending[NUM_DUMMIES]{};"
 $stateAddition = @'
 	int m_aS1ndromAutoHammerState[NUM_DUMMIES]{};
+	int m_aS1ndromAutoHammerAttackTick[NUM_DUMMIES]{};
 	bool m_aS1ndromAutoHammerWasFireDown[NUM_DUMMIES]{};
 '@
 if(-not $header.Contains("m_aS1ndromAutoHammerState")) {
@@ -63,8 +64,13 @@ $autoHammerCode = @'
 
 		if(!AutoHammerCanRun)
 		{
-			if(AutoHammerState != 0 && pAutoHammerCharacter && pAutoHammerCharacter->m_Weapon == WEAPON_HAMMER)
-				AutoHammerInput.m_WantedWeapon = WEAPON_GUN + 1;
+			if(AutoHammerState != 0)
+			{
+				if(AutoHammerInput.m_Fire & 1)
+					AutoHammerInput.m_Fire++;
+				if(pAutoHammerCharacter && pAutoHammerCharacter->m_Weapon == WEAPON_HAMMER)
+					AutoHammerInput.m_WantedWeapon = WEAPON_GUN + 1;
+			}
 			AutoHammerState = 0;
 		}
 		else
@@ -84,16 +90,23 @@ $autoHammerCode = @'
 				AutoHammerInput.m_WantedWeapon = WEAPON_HAMMER + 1;
 				if(pAutoHammerCharacter->m_Weapon == WEAPON_HAMMER)
 				{
+					m_aS1ndromAutoHammerAttackTick[AutoHammerDummy] = pAutoHammerCharacter->m_AttackTick;
 					if((AutoHammerInput.m_Fire & 1) == 0)
 						AutoHammerInput.m_Fire++;
 					AutoHammerState = 2;
 				}
 				break;
 			case 2:
-				if(AutoHammerInput.m_Fire & 1)
+				// Keep the Hammer fire input active until the server confirms the swing.
+				if(pAutoHammerCharacter->m_AttackTick != m_aS1ndromAutoHammerAttackTick[AutoHammerDummy])
+				{
+					if(AutoHammerInput.m_Fire & 1)
+						AutoHammerInput.m_Fire++;
+					AutoHammerInput.m_WantedWeapon = WEAPON_GUN + 1;
+					AutoHammerState = 3;
+				}
+				else if((AutoHammerInput.m_Fire & 1) == 0)
 					AutoHammerInput.m_Fire++;
-				AutoHammerInput.m_WantedWeapon = WEAPON_GUN + 1;
-				AutoHammerState = 3;
 				break;
 			case 3:
 				AutoHammerInput.m_WantedWeapon = WEAPON_GUN + 1;
