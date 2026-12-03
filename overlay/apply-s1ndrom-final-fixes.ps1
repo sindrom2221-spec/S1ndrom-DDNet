@@ -349,6 +349,7 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 		DrawBind(3, "Avoid Freeze key", "toggle cl_avoid_freeze 0 1");
 		DrawCheckBox(&g_Config.m_ClS1ndromShowTrajectory, "Show trajectory", "Draw predicted horizontal movement in cyan and falling path in orange");
 		DrawSlider(&g_Config.m_ClS1ndromTrajectoryTicks, "Trajectory length", 8, 80, Localize("ticks"));
+		DrawCheckBox(&g_Config.m_ClS1ndromHotkeys, "Active hotkeys window", "Show enabled S1ndrom features in a small draggable window; drag its title bar to move it");
 	}
 	else
 	{
@@ -364,15 +365,9 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 Write-Utf8 $SettingsCpp $ui
 
 // Enable the FOV by default on startup. The settings checkbox can still disable it for this session.
-$gameClientInitAnchor = "void CGameClient::OnInit()" + $NL + "{"
-$gameClientInitReplacement = $gameClientInitAnchor + $NL + $Tab + "g_Config.m_ClHookAimShowFov = 1;"
-$gameClientForInit = Read-Utf8 $GameClientCpp
-if(-not $gameClientForInit.Contains("g_Config.m_ClHookAimShowFov = 1;")) {
-    $gameClientForInit = Replace-Once $gameClientForInit $gameClientInitAnchor $gameClientInitReplacement "default visible Hook Aim FOV"
-    Write-Utf8 $GameClientCpp $gameClientForInit
-}
 
-// Draw overlays after every world component so no map/player layer can cover them.
+
+# Draw overlays after every world component so no map/player layer can cover them.
 $gameClient = Read-Utf8 $GameClientCpp
 $gameRenderAnchor = @'
 	// render all systems
@@ -390,7 +385,74 @@ $gameRenderReplacement = @'
 '@
 if(-not $gameClient.Contains("m_Controls.RenderS1ndromTrajectory();")) {
     $gameClient = Replace-Once $gameClient $gameRenderAnchor $gameRenderReplacement "late world-space S1ndrom overlay pass"
-    Write-Utf8 $GameClientCpp $gameClient
 }
+$hotkeysRenderCode = @'
+	// S1ndrom active hotkeys overlay. Only enabled features are listed.
+	if(g_Config.m_ClS1ndromHotkeys &&
+		(Client()->State() == IClient::STATE_ONLINE || Client()->State() == IClient::STATE_DEMOPLAYBACK) &&
+		!m_Menus.IsActive())
+	{
+		const bool ShowAvoid = g_Config.m_ClAvoidFreeze != 0;
+		const bool ShowAim = g_Config.m_ClHookAim != 0;
+		const bool ShowPixelWalk = g_Config.m_ClPixelWalk != 0;
+		const bool ShowAutoAled = g_Config.m_ClAutoAled != 0;
+		const int ActiveCount = (int)ShowAvoid + (int)ShowAim + (int)ShowPixelWalk + (int)ShowAutoAled;
+		if(ActiveCount > 0)
+		{
+			const float ScreenW = Graphics()->ScreenWidth();
+			const float ScreenH = Graphics()->ScreenHeight();
+			const float Width = 184.0f;
+			const float HeaderH = 27.0f;
+			const float RowH = 22.0f;
+			const float Height = HeaderH + ActiveCount * RowH + 5.0f;
+			float X = std::clamp((float)g_Config.m_ClS1ndromHotkeysX, 0.0f, std::max(0.0f, ScreenW - Width));
+			float Y = std::clamp((float)g_Config.m_ClS1ndromHotkeysY, 0.0f, std::max(0.0f, ScreenH - Height));
+			static bool s_Dragging = false;
+			static float s_DragOffsetX = 0.0f;
+			static float s_DragOffsetY = 0.0f;
+			const float MouseX = Ui()->MouseX();
+			const float MouseY = Ui()->MouseY();
+			if(Ui()->MouseButtonClicked(0) && MouseX >= X && MouseX <= X + Width && MouseY >= Y && MouseY <= Y + HeaderH)
+			{
+				s_Dragging = true;
+				s_DragOffsetX = MouseX - X;
+				s_DragOffsetY = MouseY - Y;
+			}
+			if(!Ui()->MouseButton(0))
+				s_Dragging = false;
+			if(s_Dragging)
+			{
+				X = std::clamp(MouseX - s_DragOffsetX, 0.0f, std::max(0.0f, ScreenW - Width));
+				Y = std::clamp(MouseY - s_DragOffsetY, 0.0f, std::max(0.0f, ScreenH - Height));
+				g_Config.m_ClS1ndromHotkeysX = (int)X;
+				g_Config.m_ClS1ndromHotkeysY = (int)Y;
+			}
+
+			Graphics()->MapScreen({0.0f, 0.0f, ScreenW, ScreenH});
+			Graphics()->DrawRect(X, Y, Width, Height, ColorRGBA(0.025f, 0.035f, 0.055f, 0.90f), IGraphics::CORNER_ALL, 5.0f);
+			Graphics()->DrawRect(X, Y, Width, HeaderH, ColorRGBA(0.04f, 0.38f, 0.48f, 0.98f), IGraphics::CORNER_T, 5.0f);
+			TextRender()->TextColor(ColorRGBA(0.92f, 0.98f, 1.0f, 1.0f));
+			TextRender()->Text(X + 9.0f, Y + 6.0f, 14.0f, "ACTIVE HOTKEYS");
+			float TextY = Y + HeaderH + 4.0f;
+			auto DrawActiveRow = [&](bool Active, const char *pLabel) {
+				if(!Active)
+					return;
+				Graphics()->DrawRect(X + 7.0f, TextY + 2.0f, 5.0f, 12.0f, ColorRGBA(0.05f, 0.92f, 0.72f, 1.0f), IGraphics::CORNER_ALL, 2.0f);
+				TextRender()->Text(X + 19.0f, TextY, 13.0f, pLabel);
+				TextY += RowH;
+			};
+			DrawActiveRow(ShowAvoid, "Avoid Freeze");
+			DrawActiveRow(ShowAim, "Hook Aim");
+			DrawActiveRow(ShowPixelWalk, "PixelWalk");
+			DrawActiveRow(ShowAutoAled, "Auto Aled");
+			TextRender()->TextColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+		}
+	}
+'@
+$hotkeysAnchor = $Tab + "// clear all events/input for this frame"
+if(-not $gameClient.Contains("S1ndrom active hotkeys overlay")) {
+    $gameClient = Replace-Once $gameClient $hotkeysAnchor ($hotkeysRenderCode.TrimEnd() + $NL + $hotkeysAnchor) "active hotkeys overlay render"
+}
+Write-Utf8 $GameClientCpp $gameClient
 
 Write-Host "Applied S1ndrom render, movement, Auto Aled and tabbed key-binding fixes."
