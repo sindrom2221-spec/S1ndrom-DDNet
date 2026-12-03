@@ -205,6 +205,16 @@ jobs:
             }
           }
 
+      - name: Inspect SnapInput scope before compilation
+        shell: pwsh
+        run: |
+          $path = "ddnet-source/src/game/client/components/controls.cpp"
+          $lines = [IO.File]::ReadAllLines($path)
+          $start = [Math]::Max(0, $lines.Length - 260)
+          for($i = $start; $i -lt $lines.Length; $i++) {
+            Write-Host ("{0}: {1}" -f ($i + 1), $lines[$i])
+          }
+
       - name: Configure Release x64
         shell: pwsh
         run: |
