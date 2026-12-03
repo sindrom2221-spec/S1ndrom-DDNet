@@ -304,7 +304,8 @@ $AvoidCode = @'
 		const int OriginalDirection = Input.m_Direction;
 		const SPredictedPath CurrentPath = PredictPath(OriginalDirection);
 		// Keep the long prediction as look-ahead only; steer when the predicted freeze entry is imminent.
-		if(!CurrentPath.m_Safe && !CurrentPath.m_Unknown && CurrentPath.m_FirstHazard >= 0 && CurrentPath.m_FirstHazard <= 2)
+		// Evaluate escape directions early enough for KOG movement latency; safe paths keep their original direction.
+		if(!CurrentPath.m_Safe && !CurrentPath.m_Unknown && CurrentPath.m_FirstHazard >= 0 && CurrentPath.m_FirstHazard <= 8)
 		{
 			SPredictedPath BestPath;
 			bool HasSafePath = false;
