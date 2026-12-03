@@ -55,37 +55,44 @@ if($players.Contains($playerFovCall)) {
     Write-Utf8 $PlayersCpp $players
 }
 
-$gameClient = Read-Utf8 $GameClientCpp
-# Render S1ndrom overlays after the component pass. TClient's component list
-# does not expose a public m_Outlines member, so do not depend on it.
+# Draw the overlays from CPlayers::OnRender, while the world camera projection
+# is active and after all Tee sprites have been drawn. GameClient::OnRender runs
+# after component rendering and may no longer have a world-space projection.
 $controlsHeader = Read-Utf8 $ControlsHeaderPath
-$publicAnchor = "	void ResetInput(int Dummy);"
-$publicMethods = @'
-	void RenderS1ndromTrajectory();
-'@
+$publicAnchor = ([string][char]9) + "void ResetInput(int Dummy);"
+$publicMethods = ([string][char]9) + "void RenderS1ndromTrajectory();"
 if(-not $controlsHeader.Contains("void RenderS1ndromTrajectory();")) {
-    $controlsHeader = Replace-Once $controlsHeader $publicAnchor ($publicAnchor + $NL + $publicMethods.TrimEnd()) "public S1ndrom render declarations"
+    $controlsHeader = Replace-Once $controlsHeader $publicAnchor ($publicAnchor + $NL + $publicMethods) "public S1ndrom render declarations"
     Write-Utf8 $ControlsHeaderPath $controlsHeader
 }
 
-$gameClient = Read-Utf8 $GameClientCpp
-$renderMarker = @'
-	for(auto &pComponent : m_vpAll)
-		pComponent->OnRender();
-'@
-$renderReplacement = @'
-	for(auto &pComponent : m_vpAll)
-		pComponent->OnRender();
-
-	// Draw overlays after all world components so the FOV and trajectory stay visible.
-	m_Controls.RenderS1ndromFov();
-	m_Controls.RenderS1ndromTrajectory();
-'@
-if(-not $gameClient.Contains("m_Controls.RenderS1ndromTrajectory();")) {
-    $gameClient = Replace-Once $gameClient $renderMarker $renderReplacement "post-component S1ndrom render calls"
-    Write-Utf8 $GameClientCpp $gameClient
+$players = Read-Utf8 $PlayersCpp
+$playersRenderMarker = @'
+	if(RenderLastId != -1 && IsPlayerInfoAvailable(RenderLastId))
+	{
+		const CGameClient::CClientData *pClientData = &GameClient()->m_aClients[RenderLastId];
+		RenderHookCollLine(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, RenderLastId);
+		RenderPlayer(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, &aRenderInfo[RenderLastId], RenderLastId);
+	}
 }
+'@
+$playersRenderReplacement = @'
+	if(RenderLastId != -1 && IsPlayerInfoAvailable(RenderLastId))
+	{
+		const CGameClient::CClientData *pClientData = &GameClient()->m_aClients[RenderLastId];
+		RenderHookCollLine(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, RenderLastId);
+		RenderPlayer(ScreenRect, &pClientData->m_RenderPrev, &pClientData->m_RenderCur, &aRenderInfo[RenderLastId], RenderLastId);
+	}
 
+	// World-space overlays must be drawn before the renderer switches to UI coordinates.
+	GameClient()->m_Controls.RenderS1ndromFov();
+	GameClient()->m_Controls.RenderS1ndromTrajectory();
+}
+'@
+if(-not $players.Contains("m_Controls.RenderS1ndromTrajectory();")) {
+    $players = Replace-Once $players $playersRenderMarker $playersRenderReplacement "world-space S1ndrom overlays after player rendering"
+    Write-Utf8 $PlayersCpp $players
+}
 # PixelWalk key-down direction is already tracked by the pointer-aware TClient input handler.
 $controls = Read-Utf8 $ControlsCpp
 if(-not $controls.Contains("m_aS1ndromPixelWalkQueuedDirection[Dummy] =")) {
