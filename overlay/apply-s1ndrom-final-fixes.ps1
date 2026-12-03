@@ -363,6 +363,15 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 '@
 Write-Utf8 $SettingsCpp $ui
 
+// Enable the FOV by default on startup. The settings checkbox can still disable it for this session.
+$gameClientInitAnchor = "void CGameClient::OnInit()" + $NL + "{"
+$gameClientInitReplacement = $gameClientInitAnchor + $NL + $Tab + "g_Config.m_ClHookAimShowFov = 1;"
+$gameClientForInit = Read-Utf8 $GameClientCpp
+if(-not $gameClientForInit.Contains("g_Config.m_ClHookAimShowFov = 1;")) {
+    $gameClientForInit = Replace-Once $gameClientForInit $gameClientInitAnchor $gameClientInitReplacement "default visible Hook Aim FOV"
+    Write-Utf8 $GameClientCpp $gameClientForInit
+}
+
 // Draw overlays after every world component so no map/player layer can cover them.
 $gameClient = Read-Utf8 $GameClientCpp
 $gameRenderAnchor = @'
