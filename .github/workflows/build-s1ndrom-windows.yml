@@ -127,6 +127,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-prism-assists.ps1"
 
+      - name: Add toggleable Auto Hammer and automatic Gun return
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-auto-hammer.ps1"
+
       - name: Add S1ndrom neon Visuals tab and render effects
         shell: pwsh
         run: |
