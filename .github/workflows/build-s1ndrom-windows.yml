@@ -116,6 +116,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-controls-updates.ps1"
 
+      - name: Install predictive Avoid Freeze and Hook Assist
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-prism-assists.ps1"
+
       - name: Apply S1ndrom behavior fixes and tabbed keybind UI
         shell: pwsh
         run: |
