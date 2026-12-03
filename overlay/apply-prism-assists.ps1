@@ -187,9 +187,7 @@ $Controls = $Controls.Substring(0, $HookStart) + $HookCode.TrimEnd() + $NL + $NL
 # Replace the stop/reverse-only Avoid Freeze block with bounded candidate prediction.
 $AvoidMarker = "if(g_Config.m_ClAvoidFreeze && HasLocalCharacter &&"
 $AvoidStart = $Controls.IndexOf($AvoidMarker, [StringComparison]::Ordinal)
-# The Avoid Freeze helper ends immediately before SnapInput. Keep the helper's
-# closing brace explicit instead of relying on the PixelWalk block as a sentinel.
-$PixelMarker = "int CControls::SnapInput("
+$PixelMarker = "if(!g_Config.m_ClPixelWalk)"
 $AvoidEnd = $Controls.IndexOf($PixelMarker, $AvoidStart, [StringComparison]::Ordinal)
 if($AvoidStart -lt 0 -or $AvoidEnd -lt $AvoidStart) {
     Write-Host "Avoid marker position: $AvoidStart; PixelWalk marker position: $AvoidEnd"
@@ -528,7 +526,7 @@ $AvoidCode = @'
 		m_aS1ndromAvoidHookPoint[Dummy] = vec2(0.0f, 0.0f);
 	}
 '@
-$Controls = $Controls.Substring(0, $AvoidStart) + $AvoidCode.TrimEnd() + $NL + "}" + $NL + $NL + $Controls.Substring($AvoidEnd)
+$Controls = $Controls.Substring(0, $AvoidStart) + $AvoidCode.TrimEnd() + $NL + $NL + $Controls.Substring($AvoidEnd)
 Write-Utf8 $ControlsPath $Controls
 
 # Expose the new controls in the existing S1ndrom settings page.
