@@ -1,6 +1,6 @@
-# S1ndrom — DDNet client
+# S1ndrom — TClient 10.9 + S1ndrom
 
-Частный репозиторий overlay для **DDNet 20.3** и автоматической сборки Windows x64.
+Частный overlay для **TClient 10.9** с сохранением штатного меню и функций TClient, дополненный функциями S1ndrom и автоматической сборкой Windows x64.
 
 ## Возможности
 
@@ -18,7 +18,7 @@
 ## Сборка Windows x64
 
 Каждое изменение `patch/**`, overlay или workflow запускает GitHub Actions **Build S1ndrom Windows x64**. Сборка:
-1. Загружает точную базовую ревизию DDNet: `64eab7b4184873933d8e9e0e460a85b03d41e261`.
+1. Загружает точную базовую ревизию TClient: `087d4ae5ab7266f3afc4fe6d46a579eff83234f6`.
 2. Проверяет SHA-256 и применяет S1ndrom patch.
 3. Собирает клиент и Windows x64 package.
 4. Публикует `S1ndrom-DDNet-Windows-x64` как Actions artifact на 14 дней.
