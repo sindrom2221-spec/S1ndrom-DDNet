@@ -215,6 +215,17 @@ jobs:
             Write-Host ("{0}: {1}" -f ($i + 1), $lines[$i])
           }
 
+      - name: Inspect generated SnapInput scope
+        shell: pwsh
+        run: |
+          $path = "ddnet-source/src/game/client/components/controls.cpp"
+          $lines = [IO.File]::ReadAllLines($path)
+          $start = [Math]::Max(0, 830)
+          $end = [Math]::Min($lines.Length - 1, 935)
+          for($i = $start; $i -le $end; $i++) {
+            Write-Host ("{0}: {1}" -f ($i + 1), $lines[$i])
+          }
+
       - name: Configure Release x64
         shell: pwsh
         run: |
