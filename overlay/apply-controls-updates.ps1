@@ -229,7 +229,12 @@ if($oldPixelStart -ge 0)
     if($functionEnd -lt 0) {
         throw "Could not find the end of ApplyS1ndromMovementAssist while removing the old PixelWalk block."
     }
-    $controls = $controls.Remove($lineStart, $functionEnd - $lineStart)
+    $PixelWalkBoundary = @'
+	if(!g_Config.m_ClPixelWalk)
+	{
+	}
+'@
+    $controls = $controls.Remove($lineStart, $functionEnd - $lineStart).Insert($lineStart, $PixelWalkBoundary.TrimEnd() + $NL)
 }
 
 
