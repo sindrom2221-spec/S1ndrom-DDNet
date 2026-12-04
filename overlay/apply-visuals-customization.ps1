@@ -85,7 +85,7 @@ $newVisuals = @'
 		const int LocalId = GameClient()->m_Snap.m_LocalClientId;
 		const int DummyId = GameClient()->m_aLocalIds[!g_Config.m_ClDummy];
 		const vec2 LocalPos = LocalId >= 0 ? GameClient()->m_aClients[LocalId].m_RenderPos : vec2(0.0f, 0.0f);
-		const float Tick = (float)Client()->GameTick(g_Config.m_ClDummy);
+		const float Tick = Client()->LocalTime() * 50.0f; // render-time clock keeps aura and pulse animations smooth between game ticks.
 		const float Pulse = 0.82f + 0.18f * (0.5f + 0.5f * std::sin(Tick * 0.16f));
 
 		const ColorRGBA OutlineBase = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualOutlineColor));
