@@ -16,7 +16,7 @@ function Set-Default([string]$Text, [string]$Name, [string]$Value) {
     if($Matches.Count -ne 1) {
         throw "Expected one default declaration for $Name; found $($Matches.Count)."
     }
-    return $Regex.Replace($Text, ('$1' + $Value + '$2'), 1)
+    return $Regex.Replace($Text, ('${1}' + $Value + '${2}'), 1)
 }
 
 # Enable smooth interpolation for remote-player corrections and tune built-in
