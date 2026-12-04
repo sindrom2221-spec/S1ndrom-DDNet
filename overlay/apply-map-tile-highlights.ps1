@@ -224,7 +224,8 @@ $newTabs = @'
 			s_VisualsSubTab = 4;
 		if(DoButton_MenuTab(&s_aVisualTabs[5], Localize("Tiles"), s_VisualsSubTab == 5, &TabRow, IGraphics::CORNER_R))
 			s_VisualsSubTab = 5;
-'@$ui = Replace-Once $ui $oldTabs $newTabs "five Visuals sub-tabs including Tee Aura"
+'@
+$ui = Replace-Once $ui $oldTabs $newTabs "five Visuals sub-tabs including Tee Aura"
 
 $oldPlayerPage = @'
 		else if(s_VisualsSubTab == 3)
@@ -245,7 +246,39 @@ $oldPlayerPage = @'
 			DrawSlider(&g_Config.m_ClS1ndromTeeAuraOpacity, "Aura opacity", 0, 100, "%");
 			DrawSlider(&g_Config.m_ClS1ndromTeeAuraSize, "Aura size", 60, 160, "%");
 		}
-'@$ui = Replace-Once $ui $oldPlayerPage $newPlayerAndTilePages "Player colors and Tee Aura Visuals pages"
+'@
+
+$newPlayerAndTilePages = @'
+		else if(s_VisualsSubTab == 3)
+		{
+			Ui()->DoLabel_AutoLineSize(Localize("Dedicated player colors override the individual effect colors."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualHighlightDummy, "Highlight Dummy", "Use a dedicated color for your connected Dummy");
+			DrawVisualColor(3, "Dummy color", &g_Config.m_ClS1ndromVisualDummyColor, ColorRGBA(0.67f, 0.25f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualHighlightFriends, "Highlight Friends", "Use a dedicated color for players in your friends list");
+			DrawVisualColor(4, "Friends color", &g_Config.m_ClS1ndromVisualFriendsColor, ColorRGBA(0.12f, 1.0f, 0.50f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualHighlightFoes, "Highlight Marked Enemies", "Use a dedicated color for players in your foes list");
+			DrawVisualColor(5, "Marked enemies color", &g_Config.m_ClS1ndromVisualFoesColor, ColorRGBA(1.0f, 0.12f, 0.18f, 1.0f));
+		}
+		else if(s_VisualsSubTab == 4)
+		{
+			DrawCheckBox(&g_Config.m_ClS1ndromTeeAura, "Enable Tee Aura", "Draw a cosmetic animated aura around your own tee");
+			DrawVisualColor(6, "Aura color", &g_Config.m_ClS1ndromTeeAuraColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraStyle, "Aura style (0 rings / 1 orbit / 2 starburst)", 0, 2, "");
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraOpacity, "Aura opacity", 0, 100, "%");
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraSize, "Aura size", 60, 160, "%");
+		}
+		else
+		{
+			Ui()->DoLabel_AutoLineSize(Localize("Each zone type has its own switch and editable edge-stripe color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze edge stripe", "Mark only the outer boundary of connected freeze and live-freeze zones");
+			DrawVisualColor(7, "Freeze stripe color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze edge stripe", "Mark only the outer boundary of connected deep-freeze zones");
+			DrawVisualColor(8, "Deep freeze stripe color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport edge stripe", "Mark only the outer boundary of connected teleport zones");
+			DrawVisualColor(9, "Teleport stripe color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
+		}
+'@
+$ui = Replace-Once $ui $oldPlayerPage $newPlayerAndTilePages "Player colors and Tee Aura Visuals pages"
 Write-Utf8 $SettingsCpp $ui
 
 Write-Host "Added clean outer-edge stripes for connected freeze, deep-freeze and teleport zones; internal tile grids are not drawn."
