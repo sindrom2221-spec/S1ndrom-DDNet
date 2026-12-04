@@ -142,6 +142,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-map-tile-highlights.ps1"
 
+      - name: Tune smooth motion, camera transitions and render-time visuals
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-smooth-motion.ps1"
+
       - name: Add configurable lightning effect when the local tee enters freeze
         shell: pwsh
         run: |
