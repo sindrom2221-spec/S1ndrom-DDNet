@@ -176,8 +176,17 @@ Write-Utf8 $PlayersCpp $players
 
 # Add a dedicated fifth Visuals sub-page for the three map tile categories.
 $ui = Read-Utf8 $SettingsCpp
-$ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[4];" "static CButtonContainer s_aVisualTabs[5];" "Visuals sub-tab array"
-$ui = Replace-Once $ui "static CButtonContainer s_aVisualColorPickers[6];" "static CButtonContainer s_aVisualColorPickers[9];" "Visuals color-picker array"
+if($ui.Contains("static CButtonContainer s_aVisualTabs[5];")) {
+    $ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[5];" "static CButtonContainer s_aVisualTabs[6];" "Visuals sub-tab array with Tee Aura"
+} elseif($ui.Contains("static CButtonContainer s_aVisualTabs[4];")) {
+    $ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[4];" "static CButtonContainer s_aVisualTabs[5];" "Visuals sub-tab array"
+} else { throw "Could not find the expected Visuals sub-tab array." }
+
+if($ui.Contains("static CButtonContainer s_aVisualColorPickers[7];")) {
+    $ui = Replace-Once $ui "static CButtonContainer s_aVisualColorPickers[7];" "static CButtonContainer s_aVisualColorPickers[10];" "Visuals color-picker array with Tee Aura"
+} elseif($ui.Contains("static CButtonContainer s_aVisualColorPickers[6];")) {
+    $ui = Replace-Once $ui "static CButtonContainer s_aVisualColorPickers[6];" "static CButtonContainer s_aVisualColorPickers[9];" "Visuals color-picker array"
+} else { throw "Could not find the expected Visuals color-picker array." }
 
 $oldTabs = @'
 		MainView.HSplitTop(28.0f, &TabRow, &MainView);
@@ -195,22 +204,25 @@ $oldTabs = @'
 '@
 $newTabs = @'
 		MainView.HSplitTop(28.0f, &TabRow, &MainView);
-		TabRow.VSplitLeft(TabRow.w / 5.0f, &TabButton, &TabRow);
+		TabRow.VSplitLeft(TabRow.w / 6.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[0], Localize("Outline"), s_VisualsSubTab == 0, &TabButton, IGraphics::CORNER_L))
 			s_VisualsSubTab = 0;
-		TabRow.VSplitLeft(TabRow.w / 4.0f, &TabButton, &TabRow);
+		TabRow.VSplitLeft(TabRow.w / 5.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[1], Localize("Halo"), s_VisualsSubTab == 1, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 1;
-		TabRow.VSplitLeft(TabRow.w / 3.0f, &TabButton, &TabRow);
+		TabRow.VSplitLeft(TabRow.w / 4.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[2], Localize("Tracers"), s_VisualsSubTab == 2, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 2;
-		TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
+		TabRow.VSplitLeft(TabRow.w / 3.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[3], Localize("Players"), s_VisualsSubTab == 3, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 3;
-		if(DoButton_MenuTab(&s_aVisualTabs[4], Localize("Tiles"), s_VisualsSubTab == 4, &TabRow, IGraphics::CORNER_R))
+		TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
+		if(DoButton_MenuTab(&s_aVisualTabs[4], Localize("Tee Aura"), s_VisualsSubTab == 4, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 4;
+		if(DoButton_MenuTab(&s_aVisualTabs[5], Localize("Tiles"), s_VisualsSubTab == 5, &TabRow, IGraphics::CORNER_R))
+			s_VisualsSubTab = 5;
 '@
-$ui = Replace-Once $ui $oldTabs $newTabs "four Visuals sub-tabs"
+$ui = Replace-Once $ui $oldTabs $newTabs "five Visuals sub-tabs including Tee Aura"
 
 $oldPlayerPage = @'
 		else
@@ -235,18 +247,26 @@ $newPlayerAndTilePages = @'
 			DrawCheckBox(&g_Config.m_ClS1ndromVisualHighlightFoes, "Highlight Marked Enemies", "Use a dedicated color for players in your foes list");
 			DrawVisualColor(5, "Marked enemies color", &g_Config.m_ClS1ndromVisualFoesColor, ColorRGBA(1.0f, 0.12f, 0.18f, 1.0f));
 		}
+		else if(s_VisualsSubTab == 4)
+		{
+			DrawCheckBox(&g_Config.m_ClS1ndromTeeAura, "Enable Tee Aura", "Draw a cosmetic animated aura around your own tee");
+			DrawVisualColor(6, "Aura color", &g_Config.m_ClS1ndromTeeAuraColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraStyle, "Aura style (0 rings / 1 orbit / 2 starburst)", 0, 2, "");
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraOpacity, "Aura opacity", 0, 100, "%");
+			DrawSlider(&g_Config.m_ClS1ndromTeeAuraSize, "Aura size", 60, 160, "%");
+		}
 		else
 		{
 			Ui()->DoLabel_AutoLineSize(Localize("Each zone type has its own switch and editable edge-stripe color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
 			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze edge stripe", "Mark only the outer boundary of connected freeze and live-freeze zones");
-			DrawVisualColor(6, "Freeze stripe color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
+			DrawVisualColor(7, "Freeze stripe color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
 			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze edge stripe", "Mark only the outer boundary of connected deep-freeze zones");
-			DrawVisualColor(7, "Deep freeze stripe color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawVisualColor(8, "Deep freeze stripe color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
 			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport edge stripe", "Mark only the outer boundary of connected teleport zones");
-			DrawVisualColor(8, "Teleport stripe color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
+			DrawVisualColor(9, "Teleport stripe color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
 		}
 '@
-$ui = Replace-Once $ui $oldPlayerPage $newPlayerAndTilePages "Player colors Visuals page"
+$ui = Replace-Once $ui $oldPlayerPage $newPlayerAndTilePages "Player colors and Tee Aura Visuals pages"
 Write-Utf8 $SettingsCpp $ui
 
 Write-Host "Added clean outer-edge stripes for connected freeze, deep-freeze and teleport zones; internal tile grids are not drawn."
