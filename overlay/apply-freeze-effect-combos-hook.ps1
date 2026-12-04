@@ -398,10 +398,11 @@ $newHookChain = @'
 $players = Replace-Once $players $oldHookChain $newHookChain "standard DDNet hook chain renderer"
 Write-Utf8 $PlayersCpp $players
 
-# Expand Visuals with a Freeze FX effects/colors subpage and a Hook FX page.
+# Extend the actual six-page layout produced by the preceding Visuals patches:
+# Outline, Halo, Tracers, Players, Tee Aura, Tiles. Add Freeze FX and Hook FX.
 $ui = Read-Utf8 $SettingsCpp
-$ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[6];" ("static CButtonContainer s_aVisualTabs[7];" + $NL + $Tab + "static int s_FreezeFxSubTab = 0;" + $NL + $Tab + "static CButtonContainer s_aFreezeFxTabs[2];" + $NL + $Tab + "static CButtonContainer s_aHookFxStyles[3];") "six Visuals sub-tabs"
-$ui = Replace-Once $ui "static CButtonContainer s_aVisualColorPickers[10];" "static CButtonContainer s_aVisualColorPickers[16];" "ten Visuals color pickers"
+$ui = Replace-Once $ui "static CButtonContainer s_aVisualTabs[6];" ("static CButtonContainer s_aVisualTabs[8];" + $NL + $Tab + "static int s_FreezeFxSubTab = 0;" + $NL + $Tab + "static CButtonContainer s_aFreezeFxTabs[2];" + $NL + $Tab + "static CButtonContainer s_aHookFxStyles[3];") "six existing Visuals sub-tabs"
+$ui = Replace-Once $ui "static CButtonContainer s_aVisualColorPickers[10];" "static CButtonContainer s_aVisualColorPickers[16];" "ten existing Visuals color pickers"
 
 $oldTabs = @'
 		MainView.HSplitTop(28.0f, &TabRow, &MainView);
@@ -418,48 +419,63 @@ $oldTabs = @'
 		if(DoButton_MenuTab(&s_aVisualTabs[3], Localize("Players"), s_VisualsSubTab == 3, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 3;
 		TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
-		if(DoButton_MenuTab(&s_aVisualTabs[4], Localize("Tiles"), s_VisualsSubTab == 4, &TabButton, IGraphics::CORNER_NONE))
+		if(DoButton_MenuTab(&s_aVisualTabs[4], Localize("Tee Aura"), s_VisualsSubTab == 4, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 4;
-		if(DoButton_MenuTab(&s_aVisualTabs[5], Localize("Freeze FX"), s_VisualsSubTab == 5, &TabRow, IGraphics::CORNER_R))
+		if(DoButton_MenuTab(&s_aVisualTabs[5], Localize("Tiles"), s_VisualsSubTab == 5, &TabRow, IGraphics::CORNER_R))
 			s_VisualsSubTab = 5;
 '@
 $newTabs = @'
 		MainView.HSplitTop(28.0f, &TabRow, &MainView);
-		TabRow.VSplitLeft(TabRow.w / 7.0f, &TabButton, &TabRow);
+		TabRow.VSplitLeft(TabRow.w / 8.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[0], Localize("Outline"), s_VisualsSubTab == 0, &TabButton, IGraphics::CORNER_L))
 			s_VisualsSubTab = 0;
-		TabRow.VSplitLeft(TabRow.w / 6.0f, &TabButton, &TabRow);
+		TabRow.VSplitLeft(TabRow.w / 7.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[1], Localize("Halo"), s_VisualsSubTab == 1, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 1;
-		TabRow.VSplitLeft(TabRow.w / 5.0f, &TabButton, &TabRow);
+		TabRow.VSplitLeft(TabRow.w / 6.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[2], Localize("Tracers"), s_VisualsSubTab == 2, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 2;
-		TabRow.VSplitLeft(TabRow.w / 4.0f, &TabButton, &TabRow);
+		TabRow.VSplitLeft(TabRow.w / 5.0f, &TabButton, &TabRow);
 		if(DoButton_MenuTab(&s_aVisualTabs[3], Localize("Players"), s_VisualsSubTab == 3, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 3;
-		TabRow.VSplitLeft(TabRow.w / 3.0f, &TabButton, &TabRow);
-		if(DoButton_MenuTab(&s_aVisualTabs[4], Localize("Tiles"), s_VisualsSubTab == 4, &TabButton, IGraphics::CORNER_NONE))
+		TabRow.VSplitLeft(TabRow.w / 4.0f, &TabButton, &TabRow);
+		if(DoButton_MenuTab(&s_aVisualTabs[4], Localize("Tee Aura"), s_VisualsSubTab == 4, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 4;
-		TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
-		if(DoButton_MenuTab(&s_aVisualTabs[5], Localize("Freeze FX"), s_VisualsSubTab == 5, &TabButton, IGraphics::CORNER_NONE))
+		TabRow.VSplitLeft(TabRow.w / 3.0f, &TabButton, &TabRow);
+		if(DoButton_MenuTab(&s_aVisualTabs[5], Localize("Tiles"), s_VisualsSubTab == 5, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 5;
-		if(DoButton_MenuTab(&s_aVisualTabs[6], Localize("Hook FX"), s_VisualsSubTab == 6, &TabRow, IGraphics::CORNER_R))
+		TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
+		if(DoButton_MenuTab(&s_aVisualTabs[6], Localize("Freeze FX"), s_VisualsSubTab == 6, &TabButton, IGraphics::CORNER_NONE))
 			s_VisualsSubTab = 6;
+		if(DoButton_MenuTab(&s_aVisualTabs[7], Localize("Hook FX"), s_VisualsSubTab == 7, &TabRow, IGraphics::CORNER_R))
+			s_VisualsSubTab = 7;
 '@
-$ui = Replace-Once $ui $oldTabs $newTabs "six Visuals page tabs"
+$ui = Replace-Once $ui $oldTabs $newTabs "six current Visuals page tabs"
 
-$oldFreezePage = @'
+$oldTilesPage = @'
 		else
 		{
-			Ui()->DoLabel_AutoLineSize(Localize("A lightning bolt appears when your local tee enters freeze."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
-			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeLightning, "Lightning on freeze", "Show a short lightning strike when your tee becomes frozen");
-			DrawVisualColor(9, "Lightning color", &g_Config.m_ClS1ndromVisualFreezeLightningColor, ColorRGBA(1.0f, 0.82f, 0.12f, 1.0f));
-			DrawSlider(&g_Config.m_ClS1ndromVisualFreezeLightningIntensity, "Lightning brightness", 10, 100, "%");
-			DrawSlider(&g_Config.m_ClS1ndromVisualFreezeLightningDuration, "Lightning duration", 150, 1200, "ms");
+			Ui()->DoLabel_AutoLineSize(Localize("Each zone type has its own switch and editable edge-stripe color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze edge stripe", "Mark only the outer boundary of connected freeze and live-freeze zones");
+			DrawVisualColor(7, "Freeze stripe color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze edge stripe", "Mark only the outer boundary of connected deep-freeze zones");
+			DrawVisualColor(8, "Deep freeze stripe color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport edge stripe", "Mark only the outer boundary of connected teleport zones");
+			DrawVisualColor(9, "Teleport stripe color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
 		}
 '@
-$newFreezeAndHookPages = @'
+$newTilesAndFxPages = @'
 		else if(s_VisualsSubTab == 5)
+		{
+			Ui()->DoLabel_AutoLineSize(Localize("Each zone type has its own switch and editable edge-stripe color."), 12.0f, TEXTALIGN_ML, &MainView, 18.0f);
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze edge stripe", "Mark only the outer boundary of connected freeze and live-freeze zones");
+			DrawVisualColor(7, "Freeze stripe color", &g_Config.m_ClS1ndromVisualFreezeTilesColor, ColorRGBA(0.05f, 0.88f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze edge stripe", "Mark only the outer boundary of connected deep-freeze zones");
+			DrawVisualColor(8, "Deep freeze stripe color", &g_Config.m_ClS1ndromVisualDeepFreezeTilesColor, ColorRGBA(0.70f, 0.22f, 1.0f, 1.0f));
+			DrawCheckBox(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport edge stripe", "Mark only the outer boundary of connected teleport zones");
+			DrawVisualColor(9, "Teleport stripe color", &g_Config.m_ClS1ndromVisualTeleportTilesColor, ColorRGBA(1.0f, 0.70f, 0.08f, 1.0f));
+		}
+		else if(s_VisualsSubTab == 6)
 		{
 			MainView.HSplitTop(26.0f, &TabRow, &MainView);
 			TabRow.VSplitLeft(TabRow.w / 2.0f, &TabButton, &TabRow);
@@ -508,8 +524,8 @@ $newFreezeAndHookPages = @'
 			DrawSlider(&g_Config.m_ClS1ndromHookFxOpacity, "Hook opacity", 10, 100, "%");
 		}
 '@
-$ui = Replace-Once $ui $oldFreezePage $newFreezeAndHookPages "single Freeze FX page"
-Write-Utf8 $SettingsCpp $ui
+$ui = Replace-Once $ui $oldTilesPage $newTilesAndFxPages "Tiles page before Freeze FX and Hook FX"
+
 
 Write-Host "Added independent toggles and colors for lightning, ice shards, ground cracks, electric aura, crystal shell and ice wave."
 Write-Host "Added custom hook chain styles: classic, lightning and vine, with editable color, thickness and opacity."
