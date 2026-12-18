@@ -55,9 +55,12 @@ $GameClientPath = Join-Path $Root "src/game/client/gameclient.cpp"
 $GameClient = Read-Utf8 $GameClientPath
 $GameClient = [regex]::Replace($GameClient, '(?m)^[ \t]*m_Controls\.RenderS1ndromFov\(\);\r?\n', '')
 $GameClient = [regex]::Replace($GameClient, '(?m)^[ \t]*const bool ShowAvoid = g_Config\.m_ClAvoidFreeze != 0;\r?\n[ \t]*const bool ShowAim = g_Config\.m_ClHookAim != 0;\r?\n', '')
-$GameClient = $GameClient.Replace(
-    "const int ActiveCount = (int)ShowAvoid + (int)ShowAim + (int)ShowPixelWalk + (int)ShowAutoAled;",
-    "const int ActiveCount = (int)ShowPixelWalk + (int)ShowAutoAled;")
+$ActiveCountPattern = '(?m)^([ \t]*)const int ActiveCount = [^\r\n]*(?:ShowAvoid|ShowAim)[^\r\n]*;'
+$ActiveCountMatches = [regex]::Matches($GameClient, $ActiveCountPattern)
+if($ActiveCountMatches.Count -ne 1) {
+    throw "Expected exactly one active-hotkeys count containing the removed Aim/Avoid entries; found $($ActiveCountMatches.Count)."
+}
+$GameClient = [regex]::Replace($GameClient, $ActiveCountPattern, '1const int ActiveCount = (int)ShowPixelWalk + (int)ShowAutoAled + (int)ShowAutoHammer;')
 $GameClient = [regex]::Replace($GameClient, '(?m)^[ \t]*DrawActiveRow\(Show(?:Avoid|Aim), "[^"]+"\);\r?\n', '')
 Write-Utf8 $GameClientPath $GameClient
 
