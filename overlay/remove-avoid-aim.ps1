@@ -48,7 +48,7 @@ Write-Utf8 $ControlsPath $Controls
 # Remove the now-unused private declarations and any leftover FOV call sites.
 $ControlsHeaderPath = Join-Path $Root "src/game/client/components/controls.h"
 $ControlsHeader = Read-Utf8 $ControlsHeaderPath
-$ControlsHeader = [regex]::Replace($ControlsHeader, '(?m)^[ \t]*(?:void ApplyS1ndromMovementAssist\(int Dummy\);|int GetS1ndromFirstFreezeTick\(int ClientId, const CNetObj_PlayerInput &Input, int Ticks\) const;|void RenderS1ndromFov\(\);)\r?\n', '')
+$ControlsHeader = [regex]::Replace($ControlsHeader, '(?m)^[ \t]*(?:void ApplyS1ndromMovementAssist\(int Dummy\);|int GetS1ndromFirstFreezeTick\(int ClientId, const CNetObj_PlayerInput &Input, int Ticks\) const;|void RenderS1ndromFov\(\);|int m_S1ndromHookAimTarget = -1;|vec2 m_S1ndromHookAimOutput = vec2\(0\.0f, 0\.0f\);|vec2 m_S1ndromHookAimManual = vec2\(0\.0f, 0\.0f\);)\r?\n', '')
 Write-Utf8 $ControlsHeaderPath $ControlsHeader
 
 $GameClientPath = Join-Path $Root "src/game/client/gameclient.cpp"
