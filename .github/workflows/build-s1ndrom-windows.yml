@@ -168,11 +168,6 @@ jobs:
           [IO.File]::WriteAllText($path, $source, [Text.UTF8Encoding]::new($false))
           Write-Host "Normalized $count max helper calls for the upstream C++ API."
           
-      - name: Remove UI calls unsupported by pinned TClient
-        shell: pwsh
-        run: |
-          & "$env:GITHUB_WORKSPACE/overlay/remove-tclient-unsupported-tooltips.ps1"
-
       - name: Add toggleable Auto Hammer and automatic Gun return
         shell: pwsh
         run: |
@@ -182,6 +177,11 @@ jobs:
         shell: pwsh
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/remove-avoid-aim.ps1"
+
+      - name: Remove UI calls unsupported by pinned TClient
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/remove-tclient-unsupported-tooltips.ps1"
 
       - name: Set up compatible Rust MSVC toolchain
         shell: pwsh
