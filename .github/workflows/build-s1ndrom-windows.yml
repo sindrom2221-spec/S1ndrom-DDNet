@@ -122,11 +122,6 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-s1ndrom-final-fixes.ps1"
 
-      - name: Install predictive Avoid Freeze and Hook Assist
-        shell: pwsh
-        run: |
-          & "$env:GITHUB_WORKSPACE/overlay/apply-prism-assists.ps1"
-
       - name: Add S1ndrom neon Visuals tab and render effects
         shell: pwsh
         run: |
