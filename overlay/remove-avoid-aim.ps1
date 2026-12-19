@@ -61,7 +61,9 @@ if($ActiveCountMatches.Count -ne 1) {
     throw "Expected exactly one active-hotkeys count containing the removed Aim/Avoid entries; found $($ActiveCountMatches.Count)."
 }
 $GameClient = [regex]::Replace($GameClient, $ActiveCountPattern, ('${1}const int ActiveCount = (int)ShowPixelWalk + (int)ShowAutoAled + (int)ShowAutoHammer;' + $NL))
-if($GameClient -notmatch '(?m)^\s*const int ActiveCount = \(int\)ShowPixelWalk \+ \(int\)ShowAutoAled \+ \(int\)ShowAutoHammer;\s*
+if(-not $GameClient.Contains("const int ActiveCount = (int)ShowPixelWalk + (int)ShowAutoAled + (int)ShowAutoHammer;")) {
+    throw "Active hotkeys count replacement failed."
+}
 $GameClient = [regex]::Replace($GameClient, '(?m)^[ \t]*DrawActiveRow\(Show(?:Avoid|Aim), "[^"]+"\);\r?\n', '')
 Write-Utf8 $GameClientPath $GameClient
 
