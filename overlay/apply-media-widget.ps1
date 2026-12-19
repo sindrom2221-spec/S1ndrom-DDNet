@@ -97,8 +97,8 @@ void CMediaWidget::Worker()
 					auto Playback = Session.GetPlaybackInfo();
 					{
 						std::lock_guard<std::mutex> Lock(m_Mutex);
-						m_Title = winrt::to_string(Properties.Title);
-						m_Artist = winrt::to_string(Properties.Artist);
+						m_Title = winrt::to_string(Properties.Title());
+						m_Artist = winrt::to_string(Properties.Artist());
 						m_Playing = Playback.PlaybackStatus() == winrt::Windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
 						m_HasSession = !m_Title.empty() || !m_Artist.empty();
 					}
