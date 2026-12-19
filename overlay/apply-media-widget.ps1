@@ -161,11 +161,12 @@ void CMediaWidget::OnRender()
 }
 '@
 $HeaderPath=Join-Path $ComponentDir "media_widget.h"
-$SourcePath=Join-Path $ComponentDir "media_widget.cpp"
+$StatusBarPath=Join-Path $ComponentDir "statusbar.cpp"
 if(Test-Path $HeaderPath) { throw "Media widget header already exists; refusing to overwrite." }
-if(Test-Path $SourcePath) { throw "Media widget source already exists; refusing to overwrite." }
 Write-Utf8 $HeaderPath $Header
-Write-Utf8 $SourcePath $Source
+$StatusBar=Read-Utf8 $StatusBarPath
+if($StatusBar.Contains("CMediaWidget::OnRender")) { throw "Media widget implementation is already present in statusbar.cpp." }
+Write-Utf8 $StatusBarPath ($StatusBar+$NL+$Source)
 $GameHeaderPath=Join-Path $Root "src/game/client/gameclient.h"
 $GameHeader=Read-Utf8 $GameHeaderPath
 $GameHeader=Replace-Once $GameHeader '#include "components/tclient/statusbar.h"' ('#include "components/tclient/statusbar.h"'+$NL+'#include "components/tclient/media_widget.h"') "media widget include"
