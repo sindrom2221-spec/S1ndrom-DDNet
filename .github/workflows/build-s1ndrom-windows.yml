@@ -183,7 +183,7 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/remove-tclient-unsupported-tooltips.ps1"
 
-      - name: Add Windows system media widget
+      - name: Add Windows system media widget (compiled via TClient source unit)
         shell: pwsh
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-media-widget.ps1"
