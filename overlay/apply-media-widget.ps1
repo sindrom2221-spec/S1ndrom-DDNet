@@ -15,6 +15,7 @@ $Header=@'
 #ifndef GAME_CLIENT_COMPONENTS_TCLIENT_MEDIA_WIDGET_H
 #define GAME_CLIENT_COMPONENTS_TCLIENT_MEDIA_WIDGET_H
 #include <game/client/component.h>
+#include <engine/console.h>
 #include <atomic>
 #include <mutex>
 #include <string>
