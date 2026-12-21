@@ -72,7 +72,7 @@ Write-Utf8 $ControlsPath $controls
 $settings = Read-Utf8 $SettingsPath
 if(-not $settings.Contains("m_ClS1ndromGoresMode")) {
     $anchor = @'
-		DrawBind(4, "Auto Aled key", "toggle cl_auto_aled");
+		DrawBind(1, "Auto Aled key", "toggle cl_auto_aled");
 '@
     $addition = @'
 		DrawBind(4, "Auto Aled key", "toggle cl_auto_aled");
@@ -80,7 +80,7 @@ if(-not $settings.Contains("m_ClS1ndromGoresMode")) {
 		DrawCheckBox(&g_Config.m_ClS1ndromGoresMode, "Gores Mode", "Automatically switches from hammer to gun and applies Gores-style fire weapon handling");
 		DrawCheckBox(&g_Config.m_ClS1ndromGoresModeDisableIfWeapons, "Disable with heavy weapons", "Temporarily pauses Gores Mode while holding shotgun, grenade or laser");
 '@
-    $settings = Replace-Once $settings $anchor $addition.TrimEnd() "S1ndrom Assist Auto Aled bind"
+    $settings = Replace-Once $settings $anchor $addition.TrimEnd() "final S1ndrom Assist Auto Aled bind"
     Write-Utf8 $SettingsPath $settings
 }
 Write-Host "Added configurable BestClient-style Gores Mode to S1ndrom."
