@@ -254,7 +254,7 @@ void CControls::RenderS1ndromFov()
 	Aim = normalize(Aim);
 
 	const float HalfAngle = std::clamp((float)g_Config.m_ClHookAimFov, 5.0f, 180.0f) * pi / 360.0f;
-	const float HookReach = std::max(32.0f, GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_HookLength);
+	const float HookReach = std::max(32.0f, static_cast<float>(GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_HookLength));
 	const float CameraZoom = std::max(0.1f, GameClient()->m_Camera.m_Zoom);
 	constexpr int ArcSegments = 64;
 	auto DirectionAt = [&](float Angle) {
