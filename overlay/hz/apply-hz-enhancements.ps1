@@ -211,7 +211,12 @@ $AssistNew = @'
 if($Controls.Contains($AssistOld)) {
 	$Controls = Replace-Once $Controls $AssistOld $AssistNew "TAS input capture and playback"
 } elseif(-not $Controls.Contains("TAS playback is visible and test-mode gated")) {
-	throw "Could not find the TAS input insertion point."
+	$AssistPairPattern = '(?m)^([ \t]*)ApplyS1ndromAimingAndAled\(g_Config\.m_ClDummy\);\r?\n\1ApplyS1ndromMovementAssist\(g_Config\.m_ClDummy\);'
+	$AssistPairMatches = [regex]::Matches($Controls, $AssistPairPattern)
+	if($AssistPairMatches.Count -ne 1) { throw "Could not find one TAS input insertion point after S1ndrom assists." }
+	$AssistIndent = $AssistPairMatches[0].Groups[1].Value
+	$AssistNewAtIndent = [regex]::Replace($AssistNew, '(?m)^\t\t', $AssistIndent)
+	$Controls = Replace-Once $Controls $AssistPairMatches[0].Value $AssistNewAtIndent "TAS input capture and playback"
 }
 
 # Draw a local predicted Tee path and a collision-limited grenade arc. These render only; neither changes input.
