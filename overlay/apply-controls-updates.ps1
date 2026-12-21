@@ -170,7 +170,7 @@ $sampleEnd = $sampleReturn + "return Tick;".Length
 $controls = $controls.Remove($sampleStart, $sampleEnd - $sampleStart).Insert($sampleStart, $sampleLogic.TrimEnd())
 
 
-# Do not brake 8 ticks ahead. Act only when the half-tile penetration threshold is one tick away.
+# The HZ enhancement adds a configurable warning window and reacts to the first predicted freeze-tile entry.
 $controls = Replace-Once $controls "if(CurrentHit >= 0)" "if(CurrentHit >= 0 && CurrentHit <= 1)" "Avoid Freeze braking horizon"
 
 # Remove the old held-key PixelWalk throttling; pulse generation now happens in SnapInput.
@@ -346,5 +346,5 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 Write-Utf8 $SettingsCpp $ui
 
 Write-Host "Applied S1ndrom movement, FOV, bind and Dummy hammer updates."
-Write-Host "PixelWalk is now one step per key-down; Avoid Freeze waits for half-tile penetration and the final tick."
+Write-Host "PixelWalk is one movement step per key-down; HZ Avoid Freeze uses predicted tile entry and a configurable warning window."
 Write-Host "The W bind is applied only when the user presses the menu button."
