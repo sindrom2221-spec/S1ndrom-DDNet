@@ -281,7 +281,6 @@ $AssistOld = @'
 '@
 $AssistNew = @'
 		// TAS output is cached per game tick so repeated SnapInput calls cannot leak manual input.
-		const int Dummy = g_Config.m_ClDummy;
 		const int HzTasTick = Client()->GameTick(Dummy);
 		CNetObj_PlayerInput &HzTasInput = m_aInputData[Dummy];
 		if(!g_Config.m_ClHzTestMode)
