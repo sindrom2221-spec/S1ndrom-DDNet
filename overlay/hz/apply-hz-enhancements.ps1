@@ -17,13 +17,16 @@ $Config = Read-Utf8 $ConfigPath
 $Anchor = "MACRO_CONFIG_INT(ClHookAim,"
 $NewSettings = @(
 	@{ Name = "ClHzTestMode"; Line = 'MACRO_CONFIG_INT(ClHzTestMode, cl_hz_test_mode, 0, 0, 1, CFGFLAG_CLIENT, "Enable TAS only in an authorized private test environment")' },
-	@{ Name = "ClHzAvoidLookahead"; Line = 'MACRO_CONFIG_INT(ClHzAvoidLookahead, cl_hz_avoid_lookahead, 4, 1, 12, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ticks of warning before Avoid Freeze changes horizontal input")' },
+	@{ Name = "ClHzAvoidLookahead"; Line = 'MACRO_CONFIG_INT(ClHzAvoidLookahead, cl_hz_avoid_lookahead, 4, 1, 20, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ticks of warning before Avoid Freeze changes horizontal input")' },
 	@{ Name = "ClHzTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzTrajectory, cl_hz_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted local run and jump trajectory")' },
 	@{ Name = "ClHzTrajectoryTicks"; Line = 'MACRO_CONFIG_INT(ClHzTrajectoryTicks, cl_hz_trajectory_ticks, 75, 16, 150, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Number of predicted character movement ticks to draw")' },
 	@{ Name = "ClHzGrenadeTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzGrenadeTrajectory, cl_hz_grenade_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted grenade trajectory")' },
 	@{ Name = "ClHzTrajectoryWidth"; Line = 'MACRO_CONFIG_INT(ClHzTrajectoryWidth, cl_hz_trajectory_width, 3, 1, 8, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Width of HZ trajectory lines in pixels")' },
 	@{ Name = "ClHzShotgunLaser"; Line = 'MACRO_CONFIG_INT(ClHzShotgunLaser, cl_hz_shotgun_laser, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted ricocheting shotgun laser in DDNet mode")' },
-	@{ Name = "ClHookAimFovTheme"; Line = 'MACRO_CONFIG_INT(ClHookAimFovTheme, cl_hook_aim_fov_theme, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV sector color theme: cyan, winter, amber, violet")' }
+	@{ Name = "ClHookAimFovTheme"; Line = 'MACRO_CONFIG_INT(ClHookAimFovTheme, cl_hook_aim_fov_theme, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV sector color theme: cyan, winter, amber, violet")' },
+	@{ Name = "ClHzPvpPractice"; Line = 'MACRO_CONFIG_INT(ClHzPvpPractice, cl_hz_pvp_practice, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual PvP practice visual aids")' },
+	@{ Name = "ClHzPvpDistance"; Line = 'MACRO_CONFIG_INT(ClHzPvpDistance, cl_hz_pvp_distance, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show distance to nearest other player in PvP practice")' },
+	@{ Name = "ClHzPvpHookLine"; Line = 'MACRO_CONFIG_INT(ClHzPvpHookLine, cl_hz_pvp_hook_line, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual hook direction and reach in PvP practice")' }
 )
 foreach($Setting in $NewSettings) {
 	if($Config.Contains($Setting.Name)) {
@@ -100,6 +103,12 @@ Write-Utf8 $HeaderPath $Header
 
 $ControlsPath = Join-Path $Root "src/game/client/components/controls.cpp"
 $Controls = Read-Utf8 $ControlsPath
+if(-not $Controls.Contains("#include <base/system.h>")) {
+	$Controls = Replace-Once $Controls "#include <base/mem.h>" ("#include <base/mem.h>" + $NL + "#include <base/system.h>") "PvP training text formatting include"
+}
+if(-not $Controls.Contains("#include <engine/textrender.h>")) {
+	$Controls = Replace-Once $Controls "#include <engine/shared/config.h>" ("#include <engine/shared/config.h>" + $NL + "#include <engine/textrender.h>") "PvP training text rendering include"
+}
 if(-not $Controls.Contains("#include <game/gamecore.h>")) {
 	$Controls = Replace-Once $Controls "#include <game/collision.h>" ("#include <game/collision.h>" + $NL + "#include <game/gamecore.h>") "game core include"
 }
@@ -120,7 +129,7 @@ if($Controls.Contains($AvoidOld)) {
 	throw "Could not find the Avoid Freeze reaction window."
 }
 $AvoidPredictionOld = "constexpr int PredictionTicks = 8; // 160 ms at DDNet's 50 tick/s"
-$AvoidPredictionNew = "constexpr int PredictionTicks = 12; // configurable response window, 240 ms at 50 tick/s"
+$AvoidPredictionNew = "constexpr int PredictionTicks = 20; // configurable response window, 400 ms at 50 tick/s"
 if($Controls.Contains($AvoidPredictionOld)) {
 	$Controls = Replace-Once $Controls $AvoidPredictionOld $AvoidPredictionNew "extended Avoid prediction horizon"
 } elseif(-not $Controls.Contains($AvoidPredictionNew)) {
@@ -588,6 +597,57 @@ void CControls::RenderS1ndromTrajectory()
 					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
 					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth, ColorRGBA(1.0f, 1.0f, 0.90f, 1.0f));
 				}
+			}
+		}
+	}
+
+	if(g_Config.m_ClHzPvpPractice && LocalId >= 0 && LocalId < MAX_CLIENTS)
+	{
+		if(g_Config.m_ClHzPvpHookLine)
+		{
+			vec2 Aim(m_aInputData[Dummy].m_TargetX, m_aInputData[Dummy].m_TargetY);
+			if(length(Aim) > 0.001f)
+			{
+				Aim = normalize(Aim);
+				const float HookLength = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_HookLength;
+				vec2 HookEnd = Origin + Aim * HookLength;
+				vec2 CollisionPos, BeforeCollisionPos;
+				if(Collision()->IntersectLineTeleHook(Origin, HookEnd, &CollisionPos, &BeforeCollisionPos) != 0)
+					HookEnd = BeforeCollisionPos;
+				std::vector<IGraphics::CLineItem> vHookPracticeLine{IGraphics::CLineItem(Origin, HookEnd)};
+				DrawS1ndromWideLines(Graphics(), vHookPracticeLine, CameraZoom, 5.0f, ColorRGBA(0.02f, 0.06f, 0.04f, 0.85f));
+				DrawS1ndromWideLines(Graphics(), vHookPracticeLine, CameraZoom, 2.0f, ColorRGBA(0.88f, 0.90f, 0.74f, 0.88f));
+			}
+		}
+
+		if(g_Config.m_ClHzPvpDistance)
+		{
+			float NearestDistance = 1000000000.0f;
+			vec2 NearestPosition;
+			for(int ClientId = 0; ClientId < MAX_CLIENTS; ++ClientId)
+			{
+				if(ClientId == LocalId || !GameClient()->m_Snap.m_aCharacters[ClientId].m_Active)
+					continue;
+				const CNetObj_Character &Character = GameClient()->m_Snap.m_aCharacters[ClientId].m_Cur;
+				const vec2 Position((float)Character.m_X, (float)Character.m_Y);
+				const float Distance = distance(Origin, Position);
+				if(Distance < NearestDistance)
+				{
+					NearestDistance = Distance;
+					NearestPosition = Position;
+				}
+			}
+			if(NearestDistance < 1000000000.0f)
+			{
+				char aDistance[48];
+				str_format(aDistance, sizeof(aDistance), "Дистанция: %d", round_to_int(NearestDistance));
+				const ColorRGBA OldTextColor = TextRender()->GetTextColor();
+				const ColorRGBA OldOutlineColor = TextRender()->GetTextOutlineColor();
+				TextRender()->TextColor(ColorRGBA(1.0f, 0.92f, 0.72f, 0.95f));
+				TextRender()->TextOutlineColor(ColorRGBA(0.02f, 0.04f, 0.03f, 0.9f));
+				TextRender()->Text(NearestPosition.x - 24.0f, NearestPosition.y - 48.0f, 12.0f, aDistance);
+				TextRender()->TextColor(OldTextColor);
+				TextRender()->TextOutlineColor(OldOutlineColor);
 			}
 		}
 	}
