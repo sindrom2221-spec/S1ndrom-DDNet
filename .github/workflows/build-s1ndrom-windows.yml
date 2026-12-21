@@ -173,11 +173,6 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-auto-hammer.ps1"
 
-      - name: Add BestClient-style Gores Mode
-        shell: pwsh
-        run: |
-          & "$env:GITHUB_WORKSPACE/overlay/apply-gores-mode.ps1"
-
       - name: Remove Avoid Freeze and Hook Aim
         shell: pwsh
         run: |
@@ -187,6 +182,11 @@ jobs:
         shell: pwsh
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/remove-tclient-unsupported-tooltips.ps1"
+
+      - name: Add BestClient-style Gores Mode
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-gores-mode.ps1"
 
 
       - name: Set up compatible Rust MSVC toolchain
