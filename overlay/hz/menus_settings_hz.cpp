@@ -14,21 +14,79 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	static int s_SelectedTab = 0;
 	static CButtonContainer s_aTabs[7];
 	static const char *apTabs[] = {"Aim", "Avoid", "TAS", "Misc", "Visuals", "Fly Helper", "Dummy"};
-	CUIRect Row, Sidebar, Content, Tab, Label, Control, Divider;
-	MainView.HSplitTop(34.0f, &Row, &MainView);
-	Ui()->DoLabel(&Row, Localize("HZ  |  Training and visual tools"), 20.0f, TEXTALIGN_ML);
+	static const char *apTabNumbers[] = {"01", "02", "03", "04", "05", "06", "07"};
+	static const char *apTabHints[] = {"Aim and FOV", "Freeze prediction", "Record and replay", "Movement tools", "Player effects", "Jump preview", "Dummy controls"};
+	static const ColorRGBA s_aTabAccent[] = {
+		ColorRGBA(0.20f, 0.86f, 1.00f, 1.0f),
+		ColorRGBA(0.34f, 0.94f, 0.70f, 1.0f),
+		ColorRGBA(1.00f, 0.70f, 0.30f, 1.0f),
+		ColorRGBA(0.76f, 0.58f, 1.00f, 1.0f),
+		ColorRGBA(1.00f, 0.48f, 0.72f, 1.0f),
+		ColorRGBA(0.42f, 0.76f, 1.00f, 1.0f),
+		ColorRGBA(1.00f, 0.78f, 0.36f, 1.0f)};
+	const ColorRGBA Accent = s_aTabAccent[s_SelectedTab];
+	CUIRect Row, Header, HeaderBrand, HeaderText, HeaderTitle, HeaderHint, HeaderStatus;
+	CUIRect Sidebar, NavHeader, Content, PanelHeader, PanelAccent, PanelText, PanelTitle, PanelHint, PanelStatus;
+	CUIRect Tab, Rail, NumberBadge, TabText, TabTitle, TabHint, Label, Control, Divider;
+	MainView.HSplitTop(52.0f, &Header, &MainView);
+	Header.Draw(ColorRGBA(0.055f, 0.075f, 0.105f, 0.97f), IGraphics::CORNER_ALL, 8.0f);
+	Header.Margin(10.0f, &HeaderText);
+	HeaderText.VSplitLeft(38.0f, &HeaderBrand, &HeaderText);
+	HeaderBrand.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.20f), IGraphics::CORNER_ALL, 6.0f);
+	Ui()->DoLabel(&HeaderBrand, "HZ", 16.0f, TEXTALIGN_MC);
+	HeaderText.VSplitRight(76.0f, &HeaderText, &HeaderStatus);
+	HeaderStatus.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.15f), IGraphics::CORNER_ALL, 6.0f);
+	Ui()->DoLabel(&HeaderStatus, Localize("7 MODULES"), 9.5f, TEXTALIGN_MC);
+	HeaderText.Margin(10.0f, &HeaderText);
+	HeaderText.HSplitTop(19.0f, &HeaderTitle, &HeaderHint);
+	Ui()->DoLabel(&HeaderTitle, Localize("HZ CONTROL CENTER"), 15.0f, TEXTALIGN_ML);
+	Ui()->DoLabel(&HeaderHint, Localize("Movement, visuals and practice tools"), 10.0f, TEXTALIGN_ML);
 	MainView.HSplitTop(8.0f, nullptr, &MainView);
-	MainView.VSplitLeft(118.0f, &Sidebar, &Content);
-	Content.HSplitTop(10.0f, nullptr, &Content);
-	Content.Draw(ColorRGBA(0.10f, 0.13f, 0.16f, 0.82f), IGraphics::CORNER_ALL, 8.0f);
-	Content.Margin(12.0f, &Content);
+	MainView.VSplitLeft(166.0f, &Sidebar, &Content);
+	Sidebar.Draw(ColorRGBA(0.055f, 0.075f, 0.105f, 0.94f), IGraphics::CORNER_ALL, 8.0f);
+	Sidebar.Margin(8.0f, &Sidebar);
+	Sidebar.HSplitTop(22.0f, &NavHeader, &Sidebar);
+	Ui()->DoLabel(&NavHeader, Localize("MODULES"), 10.0f, TEXTALIGN_ML);
 	for(int i = 0; i < 7; ++i)
 	{
-		Sidebar.HSplitTop(34.0f, &Tab, &Sidebar);
-		if(DoButton_MenuTab(&s_aTabs[i], Localize(apTabs[i]), s_SelectedTab == i, &Tab, IGraphics::CORNER_ALL))
+		Sidebar.HSplitTop(44.0f, &Tab, &Sidebar);
+		const bool Active = s_SelectedTab == i;
+		const bool Clicked = Ui()->DoButtonLogic(&s_aTabs[i], Active, &Tab, BUTTONFLAG_LEFT);
+		const bool Hovered = Ui()->HotItem() == &s_aTabs[i];
+		if(Active)
+			Tab.Draw(ColorRGBA(0.13f, 0.17f, 0.21f, 1.0f), IGraphics::CORNER_ALL, 6.0f);
+		else if(Hovered)
+			Tab.Draw(ColorRGBA(0.11f, 0.14f, 0.18f, 1.0f), IGraphics::CORNER_ALL, 6.0f);
+		else
+			Tab.Draw(ColorRGBA(0.075f, 0.095f, 0.125f, 0.90f), IGraphics::CORNER_ALL, 6.0f);
+		Tab.VSplitLeft(3.0f, &Rail, &TabText);
+		Rail.Draw(Active ? Accent : ColorRGBA(0.20f, 0.25f, 0.30f, 0.75f), IGraphics::CORNER_ALL, 1.5f);
+		TabText.Margin(6.0f, &TabText);
+		TabText.VSplitLeft(28.0f, &NumberBadge, &TabText);
+		NumberBadge.Draw(Active ? ColorRGBA(Accent.r, Accent.g, Accent.b, 0.22f) : ColorRGBA(0.13f, 0.16f, 0.20f, 1.0f), IGraphics::CORNER_ALL, 4.0f);
+		Ui()->DoLabel(&NumberBadge, apTabNumbers[i], 10.0f, TEXTALIGN_MC);
+		TabText.Margin(7.0f, &TabText);
+		TabText.HSplitTop(19.0f, &TabTitle, &TabHint);
+		Ui()->DoLabel(&TabTitle, Localize(apTabs[i]), 12.0f, TEXTALIGN_ML);
+		Ui()->DoLabel(&TabHint, Localize(apTabHints[i]), 9.5f, TEXTALIGN_ML);
+		if(Clicked)
 			s_SelectedTab = i;
 		Sidebar.HSplitTop(4.0f, nullptr, &Sidebar);
 	}
+	Content.Draw(ColorRGBA(0.065f, 0.085f, 0.115f, 0.96f), IGraphics::CORNER_ALL, 8.0f);
+	Content.Margin(12.0f, &Content);
+	Content.HSplitTop(52.0f, &PanelHeader, &Content);
+	PanelHeader.Draw(ColorRGBA(0.095f, 0.12f, 0.155f, 0.98f), IGraphics::CORNER_ALL, 6.0f);
+	PanelHeader.VSplitLeft(4.0f, &PanelAccent, &PanelText);
+	PanelAccent.Draw(Accent, IGraphics::CORNER_ALL, 2.0f);
+	PanelText.Margin(9.0f, &PanelText);
+	PanelText.VSplitRight(70.0f, &PanelText, &PanelStatus);
+	PanelStatus.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.14f), IGraphics::CORNER_ALL, 5.0f);
+	Ui()->DoLabel(&PanelStatus, Localize("ACTIVE"), 9.0f, TEXTALIGN_MC);
+	PanelText.HSplitTop(21.0f, &PanelTitle, &PanelHint);
+	Ui()->DoLabel(&PanelTitle, Localize(apTabs[s_SelectedTab]), 15.0f, TEXTALIGN_ML);
+	Ui()->DoLabel(&PanelHint, Localize(apTabHints[s_SelectedTab]), 10.0f, TEXTALIGN_ML);
+	Content.HSplitTop(8.0f, nullptr, &Content);
 	auto Check = [&](int *pValue, const char *pLabel) {
 		Content.HSplitTop(28.0f, &Row, &Content);
 		if(DoButton_CheckBox(pValue, Localize(pLabel), *pValue, &Row))
@@ -36,16 +94,18 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	};
 	auto Note = [&](const char *pText) {
 		Content.HSplitTop(48.0f, &Row, &Content);
-		Row.Draw(ColorRGBA(0.15f, 0.20f, 0.22f, 0.85f), IGraphics::CORNER_ALL, 5.0f);
-		Row.Margin(8.0f, &Row);
-		Ui()->DoLabel(&Row, Localize(pText), 12.0f, TEXTALIGN_ML);
+		Row.Draw(ColorRGBA(0.10f, 0.13f, 0.16f, 0.95f), IGraphics::CORNER_ALL, 5.0f);
+		Row.VSplitLeft(3.0f, &Rail, &Row);
+		Rail.Draw(Accent, IGraphics::CORNER_ALL, 1.5f);
+		Row.Margin(9.0f, &Row);
+		Ui()->DoLabel(&Row, Localize(pText), 11.5f, TEXTALIGN_ML);
 		Content.HSplitTop(5.0f, nullptr, &Content);
 	};
 	auto Section = [&](const char *pText) {
 		Content.HSplitTop(32.0f, &Row, &Content);
-		Ui()->DoLabel(&Row, Localize(pText), 15.0f, TEXTALIGN_ML);
+		Ui()->DoLabel(&Row, Localize(pText), 16.0f, TEXTALIGN_ML);
 		Row.HSplitBottom(1.0f, nullptr, &Divider);
-		Divider.Draw(ColorRGBA(0.10f, 0.75f, 0.80f, 0.65f), IGraphics::CORNER_NONE, 0.0f);
+		Divider.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.48f), IGraphics::CORNER_NONE, 0.0f);
 	};
 	auto Bind = [&](int Index, const char *pLabel, const char *pCommand) {
 		RenderSettingsS1ndromBind(Content, Index, pLabel, pCommand);
