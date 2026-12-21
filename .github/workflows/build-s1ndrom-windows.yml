@@ -131,6 +131,11 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/apply-freeze-effect-combos-hook.ps1"
 
+      - name: Add HZ settings page and tabs
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-menu.ps1"
+
       - name: Fix standard max calls for MSVC
         shell: pwsh
         run: |
