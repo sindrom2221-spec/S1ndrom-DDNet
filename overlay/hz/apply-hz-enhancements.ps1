@@ -103,8 +103,8 @@ Write-Utf8 $HeaderPath $Header
 
 $ControlsPath = Join-Path $Root "src/game/client/components/controls.cpp"
 $Controls = Read-Utf8 $ControlsPath
-if(-not $Controls.Contains("#include <base/system.h>")) {
-	$Controls = Replace-Once $Controls "#include <base/mem.h>" ("#include <base/mem.h>" + $NL + "#include <base/system.h>") "PvP training text formatting include"
+if(-not $Controls.Contains("#include <base/str.h>")) {
+	$Controls = Replace-Once $Controls "#include <base/mem.h>" ("#include <base/mem.h>" + $NL + "#include <base/str.h>") "PvP training text formatting include"
 }
 if(-not $Controls.Contains("#include <engine/textrender.h>")) {
 	$Controls = Replace-Once $Controls "#include <engine/shared/config.h>" ("#include <engine/shared/config.h>" + $NL + "#include <engine/textrender.h>") "PvP training text rendering include"
