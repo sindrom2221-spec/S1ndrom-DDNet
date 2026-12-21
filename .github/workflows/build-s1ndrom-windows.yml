@@ -2,7 +2,7 @@ name: Build S1ndrom Windows x64
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "codex/**"]
     paths:
       - "patch/**"
       - "overlay/**"
@@ -135,6 +135,11 @@ jobs:
         shell: pwsh
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-menu.ps1"
+
+      - name: Add HZ trajectory preview, Avoid fixes, bindable TAS and test mode
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-enhancements.ps1"
 
       - name: Fix standard max calls for MSVC
         shell: pwsh
