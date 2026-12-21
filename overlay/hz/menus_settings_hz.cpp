@@ -74,7 +74,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Ui()->DoLabel(&Label, Localize("Reaction window"), 13.0f, TEXTALIGN_ML);
 		Ui()->DoScrollbarOption(&g_Config.m_ClHzAvoidLookahead, &g_Config.m_ClHzAvoidLookahead, &Control, "",
 			1, 12, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
-		Note("The predictor uses local DDNet physics. Teleports, impulses and server corrections can change the result.");
+		Note("Use Avoid only where server rules allow movement assistance. Local physics cannot predict teleports or server corrections.");
 		break;
 	case 2:
 		Section("TAS — test mode");
@@ -90,22 +90,14 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Note("Records up to 60 seconds in memory. Pause stops playback input; one step sends the next recorded frame.");
 		break;
 	case 3:
-		Section("Movement");
+		Section("Movement assists");
 		Check(&g_Config.m_ClAutoAled, "Auto Aled");
 		Bind(4, "Auto Aled bind", "toggle cl_auto_aled");
 		Check(&g_Config.m_ClPixelWalk, "PixelWalk");
 		Bind(2, "PixelWalk bind", "toggle cl_pixel_walk");
-		Section("Trajectory preview");
-		Check(&g_Config.m_ClHzTrajectory, "Show run and jump path");
-		Bind(6, "Movement path bind", "toggle cl_hz_trajectory");
-		Content.HSplitTop(30.0f, &Row, &Content);
-		Row.VSplitLeft(190.0f, &Label, &Control);
-		Ui()->DoLabel(&Label, Localize("Movement preview length"), 13.0f, TEXTALIGN_ML);
-		Ui()->DoScrollbarOption(&g_Config.m_ClHzTrajectoryTicks, &g_Config.m_ClHzTrajectoryTicks, &Control, "",
-			16, 150, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
-		Check(&g_Config.m_ClHzGrenadeTrajectory, "Show grenade path");
-		Bind(7, "Grenade path bind", "toggle cl_hz_grenade_trajectory");
-		Note("Null Movement, Balancebot and Auto Pseudofly are not implemented in this build.");
+		Note("Auto Aled sends hammer input. Use it only where the server rules allow automated assists.");
+		Section("Null Movement");
+		Note("DDNet already cancels left and right when both are held; no extra movement input is needed.");
 		break;
 	case 4:
 		Section("Visuals");
@@ -123,8 +115,17 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Bind(17, "Teleport bind", "toggle cl_s1ndrom_visual_teleport_tiles");
 		break;
 	case 5:
-		Section("Fly Helper");
-		Note("Fly Helper automation is not implemented. The trajectory preview is visual only and does not generate movement input.");
+		Section("Movement trajectory");
+		Check(&g_Config.m_ClHzTrajectory, "Show run and jump path");
+		Bind(6, "Movement path bind", "toggle cl_hz_trajectory");
+		Content.HSplitTop(30.0f, &Row, &Content);
+		Row.VSplitLeft(190.0f, &Label, &Control);
+		Ui()->DoLabel(&Label, Localize("Movement preview length"), 13.0f, TEXTALIGN_ML);
+		Ui()->DoScrollbarOption(&g_Config.m_ClHzTrajectoryTicks, &g_Config.m_ClHzTrajectoryTicks, &Control, "",
+			16, 150, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
+		Check(&g_Config.m_ClHzGrenadeTrajectory, "Show grenade path");
+		Bind(7, "Grenade path bind", "toggle cl_hz_grenade_trajectory");
+		Note("Uses local DDNet physics and map collision. This is a visual guide and never presses movement keys.");
 		break;
 	case 6:
 		Section("Dummy");

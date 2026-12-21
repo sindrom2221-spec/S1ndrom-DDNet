@@ -16,7 +16,7 @@ function Write-Utf8([string]$Path, [string]$Text) {
 
 # Add the old DDNet Aim practice panel as a separate settings tab beside S1ndrom.
 $menu = Read-Utf8 $MenusCpp
-$tabPattern = '(?m)^([ \t]*)(?:Localize\("S1ndrom"\)|"S1ndrom"),?[ \t]*$'
+$tabPattern = '(?m)^([ \t]*)(?:Localize\("S1ndrom"\)|"S1ndrom"),?[ \t]*\r?$'
 $tabMatches = [regex]::Matches($menu, $tabPattern)
 if ($tabMatches.Count -ne 1) {
     throw "Expected exactly one S1ndrom tab label in menus_settings.cpp, found $($tabMatches.Count)."
@@ -47,7 +47,7 @@ for ($line = 45; $line -lt [Math]::Min(75, $debugLines.Length); $line++) {
 
 # Declare the panel renderer and the new settings page.
 $menusHeader = Read-Utf8 $MenusHPath
-$declPattern = '(?m)^([ \t]*)void RenderSettingsS1ndrom\(CUIRect MainView\);[ \t]*$'
+$declPattern = '(?m)^([ \t]*)void RenderSettingsS1ndrom\(CUIRect MainView\);[ \t]*\r?$'
 if ([regex]::Matches($menusHeader, $declPattern).Count -ne 1) {
     throw "Could not find unique RenderSettingsS1ndrom declaration in menus.h."
 }
@@ -57,7 +57,7 @@ $menusHeader = [regex]::Replace($menusHeader, $declPattern, {
     return $m.Value + $NL + $i + "void RenderSettingsAim(CUIRect MainView);"
 }, 1)
 
-$enumPattern = '(?m)^([ \t]*)SETTINGS_S1NDROM,[ \t]*$'
+$enumPattern = '(?m)^([ \t]*)SETTINGS_S1NDROM,[ \t]*\r?$'
 if ([regex]::Matches($menusHeader, $enumPattern).Count -ne 1) {
     throw "Could not find unique SETTINGS_S1NDROM enum entry in menus.h."
 }

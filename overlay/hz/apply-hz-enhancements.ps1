@@ -35,46 +35,65 @@ Write-Utf8 $ConfigPath $Config
 # TAS state is session-only; playback is never hidden and requires an explicit test-mode switch.
 $HeaderPath = Join-Path $Root "src/game/client/components/controls.h"
 $Header = Read-Utf8 $HeaderPath
-if(-not $Header.Contains("m_vHzTasFrames")) {
+
+if(-not $Header.Contains("#include <vector>")) {
 	$Header = Replace-Once $Header "#include <game/client/component.h>" ("#include <game/client/component.h>" + $NL + $NL + "#include <vector>") "controls vector include"
-	$StateAnchor = "bool m_aS1ndromPixelWalkStepPending[NUM_DUMMIES]{};"
-	$State = @'
-bool m_aS1ndromPixelWalkStepPending[NUM_DUMMIES]{};
-	std::vector<CNetObj_PlayerInput> m_vHzTasFrames;
-	bool m_HzTasRecording{};
-	bool m_HzTasPlayback{};
-	bool m_HzTasPaused{};
-	bool m_HzTasStepRequested{};
-	bool m_HzTasReleaseFireNextTick{};
-	bool m_HzTasStartPending{};
-	bool m_HzTasOutputValid{};
-	int m_HzTasNextFrame{};
-	int m_HzTasOutputTick{-1};
-	CNetObj_PlayerInput m_HzTasCurrentInput{};
-	int m_HzTasPlaybackFireCounter{};
-	int m_HzTasPlaybackFireParity{};
-	int m_HzTasPlaybackNextWeapon{};
-	int m_HzTasPlaybackPrevWeapon{};
-	int m_HzTasLastRecordedNextWeapon{};
-	int m_HzTasLastRecordedPrevWeapon{};
-	int m_HzTasLastRecordTick{-1};
-	int m_HzTasLastPlaybackTick{-1};
-'@
-	$Header = Replace-Once $Header $StateAnchor $State "TAS session state"
-	$CallbackAnchor = "static void ConTpDummyToCursor(IConsole::IResult *pResult, void *pUserData);"
-	$CallbackDecls = @'
-static void ConTpDummyToCursor(IConsole::IResult *pResult, void *pUserData);
-	static void ConHzTasRecord(IConsole::IResult *pResult, void *pUserData);
-	static void ConHzTasPlay(IConsole::IResult *pResult, void *pUserData);
-	static void ConHzTasPause(IConsole::IResult *pResult, void *pUserData);
-	static void ConHzTasStep(IConsole::IResult *pResult, void *pUserData);
-	static void ConHzTasStop(IConsole::IResult *pResult, void *pUserData);
-'@
-	$Header = Replace-Once $Header $CallbackAnchor $CallbackDecls "TAS callback declarations"
+}
+
+$BaseStateEntries = @(
+	@{ Name = "m_vHzTasFrames"; Anchor = "bool m_aS1ndromPixelWalkStepPending[NUM_DUMMIES]{};"; Line = "`tstd::vector<CNetObj_PlayerInput> m_vHzTasFrames;" },
+	@{ Name = "m_HzTasRecording"; Anchor = "std::vector<CNetObj_PlayerInput> m_vHzTasFrames;"; Line = "`tbool m_HzTasRecording{};" },
+	@{ Name = "m_HzTasPlayback"; Anchor = "bool m_HzTasRecording{};"; Line = "`tbool m_HzTasPlayback{};" },
+	@{ Name = "m_HzTasNextFrame"; Anchor = "bool m_HzTasPlayback{};"; Line = "`tint m_HzTasNextFrame{};" },
+	@{ Name = "m_HzTasLastRecordTick"; Anchor = "int m_HzTasNextFrame{};"; Line = "`tint m_HzTasLastRecordTick{-1};" },
+	@{ Name = "m_HzTasLastPlaybackTick"; Anchor = "int m_HzTasLastRecordTick{-1};"; Line = "`tint m_HzTasLastPlaybackTick{-1};" }
+)
+foreach($Entry in $BaseStateEntries) {
+	if(-not $Header.Contains($Entry.Name)) {
+		$Header = Replace-Once $Header $Entry.Anchor ($Entry.Anchor + $NL + $Entry.Line) "base TAS state $($Entry.Name)"
+	}
+}
+
+$StateEntries = @(
+	@{ Name = "m_vHzTasFrames"; Anchor = "bool m_HzTasPlayback{};"; Line = "`tstd::vector<CNetObj_PlayerInput> m_vHzTasFrames;" },
+	@{ Name = "m_HzTasRecording"; Anchor = "bool m_HzTasPlayback{};"; Line = "`tbool m_HzTasRecording{};" },
+	@{ Name = "m_HzTasPaused"; Anchor = "bool m_HzTasPlayback{};"; Line = "`tbool m_HzTasPaused{};" },
+	@{ Name = "m_HzTasStepRequested"; Anchor = "bool m_HzTasPaused{};"; Line = "`tbool m_HzTasStepRequested{};" },
+	@{ Name = "m_HzTasReleaseFireNextTick"; Anchor = "bool m_HzTasStepRequested{};"; Line = "`tbool m_HzTasReleaseFireNextTick{};" },
+	@{ Name = "m_HzTasStartPending"; Anchor = "bool m_HzTasReleaseFireNextTick{};"; Line = "`tbool m_HzTasStartPending{};" },
+	@{ Name = "m_HzTasOutputValid"; Anchor = "bool m_HzTasStartPending{};"; Line = "`tbool m_HzTasOutputValid{};" },
+	@{ Name = "m_HzTasOutputTick"; Anchor = "int m_HzTasNextFrame{};"; Line = "`tint m_HzTasOutputTick{-1};" },
+	@{ Name = "m_HzTasCurrentInput"; Anchor = "int m_HzTasOutputTick{-1};"; Line = "`tCNetObj_PlayerInput m_HzTasCurrentInput{};" },
+	@{ Name = "m_HzTasPlaybackFireCounter"; Anchor = "CNetObj_PlayerInput m_HzTasCurrentInput{};"; Line = "`tint m_HzTasPlaybackFireCounter{};" },
+	@{ Name = "m_HzTasPlaybackFireParity"; Anchor = "int m_HzTasPlaybackFireCounter{};"; Line = "`tint m_HzTasPlaybackFireParity{};" },
+	@{ Name = "m_HzTasPlaybackNextWeapon"; Anchor = "int m_HzTasPlaybackFireParity{};"; Line = "`tint m_HzTasPlaybackNextWeapon{};" },
+	@{ Name = "m_HzTasPlaybackPrevWeapon"; Anchor = "int m_HzTasPlaybackNextWeapon{};"; Line = "`tint m_HzTasPlaybackPrevWeapon{};" },
+	@{ Name = "m_HzTasLastRecordedNextWeapon"; Anchor = "int m_HzTasPlaybackPrevWeapon{};"; Line = "`tint m_HzTasLastRecordedNextWeapon{};" },
+	@{ Name = "m_HzTasLastRecordedPrevWeapon"; Anchor = "int m_HzTasLastRecordedNextWeapon{};"; Line = "`tint m_HzTasLastRecordedPrevWeapon{};" }
+)
+foreach($Entry in $StateEntries) {
+	if(-not $Header.Contains($Entry.Name)) {
+		$Header = Replace-Once $Header $Entry.Anchor ($Entry.Anchor + $NL + $Entry.Line) "TAS state $($Entry.Name)"
+	}
+}
+
+$CallbackDecls = @(
+	@{ Name = "ConHzTasRecord"; Anchor = "static void ConTpDummyToCursor(IConsole::IResult *pResult, void *pUserData);"; Line = "`tstatic void ConHzTasRecord(IConsole::IResult *pResult, void *pUserData);" },
+	@{ Name = "ConHzTasPlay"; Anchor = "static void ConHzTasRecord(IConsole::IResult *pResult, void *pUserData);"; Line = "`tstatic void ConHzTasPlay(IConsole::IResult *pResult, void *pUserData);" },
+	@{ Name = "ConHzTasPause"; Anchor = "static void ConHzTasPlay(IConsole::IResult *pResult, void *pUserData);"; Line = "`tstatic void ConHzTasPause(IConsole::IResult *pResult, void *pUserData);" },
+	@{ Name = "ConHzTasStep"; Anchor = "static void ConHzTasPause(IConsole::IResult *pResult, void *pUserData);"; Line = "`tstatic void ConHzTasStep(IConsole::IResult *pResult, void *pUserData);" },
+	@{ Name = "ConHzTasStop"; Anchor = "static void ConHzTasStep(IConsole::IResult *pResult, void *pUserData);"; Line = "`tstatic void ConHzTasStop(IConsole::IResult *pResult, void *pUserData);" }
+)
+foreach($Entry in $CallbackDecls) {
+	if(-not $Header.Contains($Entry.Name)) {
+		$Header = Replace-Once $Header $Entry.Anchor ($Entry.Anchor + $NL + $Entry.Line) "TAS callback declaration $($Entry.Name)"
+	}
+}
+if(-not $Header.Contains("void RenderS1ndromTrajectory();")) {
 	$RenderAnchor = "void RenderS1ndromFov();"
 	$Header = Replace-Once $Header $RenderAnchor ($RenderAnchor + $NL + [char]9 + "void RenderS1ndromTrajectory();") "trajectory renderer declaration"
-	Write-Utf8 $HeaderPath $Header
 }
+Write-Utf8 $HeaderPath $Header
 
 $ControlsPath = Join-Path $Root "src/game/client/components/controls.cpp"
 $Controls = Read-Utf8 $ControlsPath
@@ -102,7 +121,16 @@ if($Controls.Contains($AvoidPredictionOld)) {
 	throw "Could not find the Avoid Freeze simulation horizon."
 }
 
-# Make HZ TAS commands explicit, bounded to one minute, and disabled unless the user enables private test mode.
+# Replace legacy TAS registrations and callbacks with the bounded, session-only implementation.
+$TasRegistrationPattern = '(?m)^[\t ]*Console\(\)->Register\("hz_tas_[^"]+",[^\r\n]*\r?\n'
+$Controls = [regex]::Replace($Controls, $TasRegistrationPattern, "")
+$TasCallbackPattern = '(?s)void CControls::ConHzTasRecord\(.*?(?=int CControls::SnapInput\()'
+$TasCallbackMatches = [regex]::Matches($Controls, $TasCallbackPattern)
+if($TasCallbackMatches.Count -gt 1) { throw "Found multiple HZ TAS callback blocks." }
+if($TasCallbackMatches.Count -eq 1) {
+	$Controls = [regex]::Replace($Controls, $TasCallbackPattern, "", 1)
+}
+
 if(-not $Controls.Contains('"hz_tas_record"')) {
 	$ConsoleAnchor = 'Console()->Register("tp_to_cursor", "", CFGFLAG_CLIENT, ConTpToCursor, this, "Practice: teleport yourself to your cursor");'
 	$TasRegistration = @'
@@ -224,13 +252,11 @@ void CControls::ConHzTasStop(IConsole::IResult *pResult, void *pUserData)
 	$Controls = Replace-Once $Controls $SnapAnchor ($TasCallbacks + $NL + $SnapAnchor) "TAS command implementations"
 }
 
-$OnResetPattern = '(?s)(void CControls::OnReset\(\)\s*\{.*?m_LastSendTime = 0;)(\s*\})'
-	$ResetBody = [regex]::Match($Controls, '(?s)void CControls::OnReset\(\)\s*\{.*?\n\}')
-	if(-not $ResetBody.Success) { throw "Could not find CControls::OnReset body for TAS shutdown." }
-if(-not $ResetBody.Value.Contains("g_Config.m_ClHzTestMode = 0;")) {
-	$OnResetMatch = [regex]::Matches($Controls, $OnResetPattern)
-	if($OnResetMatch.Count -ne 1) { throw "Expected one CControls::OnReset body for TAS shutdown." }
-	$ResetLines = @'
+$ResetBodyMatch = [regex]::Match($Controls, '(?s)void CControls::OnReset\(\)\s*\{.*?\n\}')
+if(-not $ResetBodyMatch.Success) { throw "Could not find CControls::OnReset body for TAS shutdown." }
+$ResetBody = $ResetBodyMatch.Value
+$ResetBody = [regex]::Replace($ResetBody, '(?m)^[\t ]*(?:m_HzTas\w+|g_Config\.m_ClHzTestMode)\s*=\s*[^;]+;\r?\n', "")
+$ResetLines = @'
 	m_HzTasRecording = false;
 	m_HzTasPlayback = false;
 	m_HzTasPaused = false;
@@ -242,8 +268,9 @@ if(-not $ResetBody.Value.Contains("g_Config.m_ClHzTestMode = 0;")) {
 	m_HzTasOutputTick = -1;
 	g_Config.m_ClHzTestMode = 0;
 '@
-	$Controls = [regex]::Replace($Controls, $OnResetPattern, { param($m) $m.Groups[1].Value + $NL + $ResetLines + $m.Groups[2].Value }, 1)
-}
+$ResetAnchor = "m_LastSendTime = 0;"
+$ResetBody = Replace-Once $ResetBody $ResetAnchor ($ResetAnchor + $NL + $ResetLines.TrimEnd()) "TAS reset state"
+$Controls = Replace-Once $Controls $ResetBodyMatch.Value $ResetBody "CControls::OnReset TAS cleanup"
 
 # Capture once per game tick and replay movement/action fields. Current player flags remain owned by DDNet.
 $AssistOld = @'
@@ -372,9 +399,15 @@ $AssistNew = @'
 			}
 		}
 '@
-if($Controls.Contains($AssistOld)) {
+if($Controls.Contains("// TAS playback is visible and test-mode gated.")) {
+	$LegacyStart = $Controls.IndexOf("// TAS playback is visible and test-mode gated.", [StringComparison]::Ordinal)
+	$LegacyLineStart = $Controls.LastIndexOf("`n", $LegacyStart, [StringComparison]::Ordinal) + 1
+	$LegacyEnd = $Controls.IndexOf("// check if we need to send input", $LegacyStart, [StringComparison]::Ordinal)
+	if($LegacyStart -lt 0 -or $LegacyEnd -lt $LegacyStart) { throw "Could not find the legacy TAS input block boundaries." }
+	$Controls = $Controls.Remove($LegacyLineStart, $LegacyEnd - $LegacyLineStart).Insert($LegacyLineStart, $AssistNew)
+} elseif($Controls.Contains($AssistOld)) {
 	$Controls = Replace-Once $Controls $AssistOld $AssistNew "TAS input capture and playback"
-} elseif(-not $Controls.Contains("TAS playback is visible and test-mode gated")) {
+} elseif(-not $Controls.Contains("TAS output is cached per game tick")) {
 	$AssistPairPattern = '(?m)^([ \t]*)ApplyS1ndromAimingAndAled\(g_Config\.m_ClDummy\);\r?\n\1ApplyS1ndromMovementAssist\(g_Config\.m_ClDummy\);'
 	$AssistPairMatches = [regex]::Matches($Controls, $AssistPairPattern)
 	if($AssistPairMatches.Count -ne 1) { throw "Could not find one TAS input insertion point after S1ndrom assists." }
@@ -384,8 +417,7 @@ if($Controls.Contains($AssistOld)) {
 }
 
 # Draw a local predicted Tee path and a collision-limited grenade arc. These render only; neither changes input.
-if(-not $Controls.Contains("void CControls::RenderS1ndromTrajectory()")) {
-	$Trajectory = @'
+$Trajectory = @'
 void CControls::RenderS1ndromTrajectory()
 {
 	if((Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK) ||
@@ -504,6 +536,16 @@ void CControls::RenderS1ndromTrajectory()
 }
 
 '@
+$TrajectoryStart = $Controls.IndexOf("void CControls::RenderS1ndromTrajectory()", [StringComparison]::Ordinal)
+$TrajectoryEnd = $Controls.IndexOf("int CControls::SnapInput(int *pData)", [StringComparison]::Ordinal)
+if($TrajectoryEnd -lt 0) { throw "Could not find the SnapInput boundary for the trajectory renderer." }
+if($TrajectoryStart -ge 0) {
+	if($Controls.IndexOf("void CControls::RenderS1ndromTrajectory()", $TrajectoryStart + 1, [StringComparison]::Ordinal) -ge 0) {
+		throw "Found multiple trajectory renderer definitions."
+	}
+	if($TrajectoryStart -gt $TrajectoryEnd) { throw "The trajectory renderer appears after SnapInput unexpectedly." }
+	$Controls = $Controls.Remove($TrajectoryStart, $TrajectoryEnd - $TrajectoryStart).Insert($TrajectoryStart, $Trajectory)
+} else {
 	$RenderAnchor = "int CControls::SnapInput(int *pData)"
 	$Controls = Replace-Once $Controls $RenderAnchor ($Trajectory + $NL + $RenderAnchor) "trajectory renderer implementation"
 }
