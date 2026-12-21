@@ -4,6 +4,7 @@ $Root = Join-Path $env:GITHUB_WORKSPACE "ddnet-source"
 $ControlsCpp = Join-Path $Root "src/game/client/components/controls.cpp"
 $ControlsHeaderPath = Join-Path $Root "src/game/client/components/controls.h"
 $PlayersCpp = Join-Path $Root "src/game/client/components/players.cpp"
+$GameClientCpp = Join-Path $Root "src/game/client/gameclient.cpp"
 $SettingsCpp = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
 $NL = [string][char]10
 $CRLF = [string][char]13 + $NL
@@ -28,7 +29,8 @@ function Replace-Once([string]$Text, [string]$Old, [string]$New, [string]$Label)
     return $Text.Remove($First, $Old.Length).Insert($First, $New)
 }
 
-# FOV must be drawn after the world and player sprites, not from CControls::OnRender.
+# Draw the FOV and trajectory after foreground map layers so they cannot be
+# covered by foreground tiles. Suppress them while menus or chat are open.
 $controls = Read-Utf8 $ControlsCpp
 $FovCall = $Tab + "RenderS1ndromFov();"
 if($controls.Contains($FovCall)) {
@@ -36,21 +38,40 @@ if($controls.Contains($FovCall)) {
     Write-Utf8 $ControlsCpp $controls
 }
 $controlsHeader = Read-Utf8 $ControlsHeaderPath
-if(-not $controlsHeader.Contains("friend class CPlayers;")) {
+if(-not $controlsHeader.Contains("friend class CGameClient;")) {
+	if($controlsHeader.Contains("friend class CPlayers;")) {
+		$controlsHeader = Replace-Once $controlsHeader ("friend class CPlayers;" + $NL) ("friend class CPlayers;" + $NL + $Tab + "friend class CGameClient;" + $NL) "CGameClient access for late world overlays"
+	} else {
     $headerAnchor = "class CControls : public CComponent" + $NL + "{"
-    $headerReplacement = $headerAnchor + $NL + $Tab + "friend class CPlayers;"
-    $controlsHeader = Replace-Once $controlsHeader $headerAnchor $headerReplacement "CControls access for world-layer FOV drawing"
+	$headerReplacement = $headerAnchor + $NL + $Tab + "friend class CGameClient;"
+	$controlsHeader = Replace-Once $controlsHeader $headerAnchor $headerReplacement "CGameClient access for late world overlays"
+	}
     Write-Utf8 $ControlsHeaderPath $controlsHeader
 }
 $players = Read-Utf8 $PlayersCpp
-if(-not $players.Contains("m_Controls.RenderS1ndromFov();")) {
-    $marker = "void CPlayers::CreateNinjaTeeRenderInfo()"
-    $markerIndex = $players.IndexOf($marker, [StringComparison]::Ordinal)
-    if($markerIndex -lt 0) { throw "Could not find CPlayers::OnRender end marker." }
-    $closeBrace = $players.LastIndexOf("}", $markerIndex)
-    if($closeBrace -lt 0) { throw "Could not find CPlayers::OnRender closing brace." }
-    $players = $players.Insert($closeBrace, $Tab + "GameClient()->m_Controls.RenderS1ndromFov();" + $NL)
+	$playersWithoutEarlyOverlay = [regex]::Replace($players, '(?m)^[ \t]*GameClient\(\)->m_Controls\.RenderS1ndrom(?:Fov|Trajectory)\(\);\r?\n', '')
+	if($playersWithoutEarlyOverlay -cne $players) {
+		$players = $playersWithoutEarlyOverlay
     Write-Utf8 $PlayersCpp $players
+}
+
+$gameClient = Read-Utf8 $GameClientCpp
+if(-not $gameClient.Contains("m_Controls.RenderS1ndromFov();")) {
+	$renderStart = $gameClient.IndexOf("void CGameClient::OnRender()", [StringComparison]::Ordinal)
+	$oldRenderLoop = "for(auto &pComponent : m_vpAll)" + $NL + $Tab + $Tab + "pComponent->OnRender();"
+	$renderLoopIndex = if($renderStart -ge 0) { $gameClient.IndexOf($oldRenderLoop, $renderStart, [StringComparison]::Ordinal) } else { -1 }
+	if($renderLoopIndex -lt 0) { throw "Could not find CGameClient::OnRender component loop for late HZ overlays." }
+	$newRenderLoop = "for(auto &pComponent : m_vpAll)" + $NL +
+		$Tab + $Tab + "{" + $NL +
+		$Tab + $Tab + $Tab + "pComponent->OnRender();" + $NL +
+		$Tab + $Tab + $Tab + "if(pComponent == &m_MapLayersForeground && !m_Menus.IsActive() && !m_Chat.IsActive())" + $NL +
+		$Tab + $Tab + $Tab + "{" + $NL +
+		$Tab + $Tab + $Tab + $Tab + "m_Controls.RenderS1ndromFov();" + $NL +
+		$Tab + $Tab + $Tab + $Tab + "m_Controls.RenderS1ndromTrajectory();" + $NL +
+		$Tab + $Tab + $Tab + "}" + $NL +
+		$Tab + $Tab + "}"
+	$gameClient = $gameClient.Remove($renderLoopIndex, $oldRenderLoop.Length).Insert($renderLoopIndex, $newRenderLoop)
+	Write-Utf8 $GameClientCpp $gameClient
 }
 
 # Use an explicit direction stored with the +left/+right callbacks. This avoids

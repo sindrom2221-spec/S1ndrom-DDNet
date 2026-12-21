@@ -204,6 +204,41 @@ if($controls.IndexOf($fovStartMarker, $fovStart + $fovStartMarker.Length, [Strin
     throw "Found more than one RenderS1ndromFov definition."
 }
 $newFov = @'
+namespace
+{
+void DrawS1ndromWideLines(IGraphics *pGraphics, const std::vector<IGraphics::CLineItem> &vLines, float CameraZoom, float WidthPixels, const ColorRGBA &Color)
+{
+	if(!pGraphics || vLines.empty() || WidthPixels <= 0.0f)
+		return;
+
+	std::vector<IGraphics::CFreeformItem> vQuads;
+	vQuads.reserve(vLines.size());
+	const float HalfWidth = WidthPixels * std::max(0.1f, CameraZoom) * 0.5f;
+	for(const auto &Line : vLines)
+	{
+		const vec2 Start(Line.m_X0, Line.m_Y0);
+		const vec2 End(Line.m_X1, Line.m_Y1);
+		const vec2 Delta = End - Start;
+		const float SegmentLength = length(Delta);
+		if(SegmentLength < 0.01f)
+			continue;
+
+		const vec2 Perpendicular(Delta.y, -Delta.x);
+		const vec2 Offset = Perpendicular * (HalfWidth / SegmentLength);
+		vQuads.emplace_back(End - Offset, End + Offset, Start - Offset, Start + Offset);
+	}
+	if(vQuads.empty())
+		return;
+
+	pGraphics->TextureClear();
+	pGraphics->QuadsBegin();
+	pGraphics->SetColor(Color);
+	pGraphics->QuadsDrawFreeform(vQuads.data(), (int)vQuads.size());
+	pGraphics->QuadsEnd();
+	pGraphics->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+}
+}
+
 void CControls::RenderS1ndromFov()
 {
 	if(!g_Config.m_ClHookAimShowFov || (Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK) || !GameClient()->m_Snap.m_pLocalCharacter || GameClient()->m_Snap.m_SpecInfo.m_Active)
@@ -218,52 +253,43 @@ void CControls::RenderS1ndromFov()
 		Aim = vec2(1.0f, 0.0f);
 	Aim = normalize(Aim);
 
-	const float HalfAngle = (float)g_Config.m_ClHookAimFov * pi / 360.0f;
-	const float LaserReach = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_LaserReach;
-	constexpr int ArcSegments = 40;
+	const float HalfAngle = std::clamp((float)g_Config.m_ClHookAimFov, 5.0f, 180.0f) * pi / 360.0f;
+	const float HookReach = std::max(32.0f, GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_HookLength);
+	const float CameraZoom = std::max(0.1f, GameClient()->m_Camera.m_Zoom);
+	constexpr int ArcSegments = 64;
 	auto DirectionAt = [&](float Angle) {
 		const float CosAngle = std::cos(Angle);
 		const float SinAngle = std::sin(Angle);
 		return vec2(Aim.x * CosAngle - Aim.y * SinAngle, Aim.x * SinAngle + Aim.y * CosAngle);
 	};
 
-	const vec2 LeftDir = DirectionAt(-HalfAngle);
-	const vec2 RightDir = DirectionAt(HalfAngle);
-	IGraphics::CLineItem Lines[ArcSegments + 2];
-	Lines[0] = IGraphics::CLineItem(Origin, Origin + LeftDir * LaserReach);
-	Lines[1] = IGraphics::CLineItem(Origin, Origin + RightDir * LaserReach);
+	std::vector<IGraphics::CLineItem> vLines;
+	std::vector<IGraphics::CFreeformItem> vSectorFill;
+	vLines.reserve(ArcSegments + 2);
+	vSectorFill.reserve(ArcSegments);
+	const vec2 FirstArcPoint = Origin + DirectionAt(-HalfAngle) * HookReach;
 	for(int i = 0; i < ArcSegments; ++i)
 	{
 		const float AngleA = -HalfAngle + 2.0f * HalfAngle * i / ArcSegments;
 		const float AngleB = -HalfAngle + 2.0f * HalfAngle * (i + 1) / ArcSegments;
-		Lines[2 + i] = IGraphics::CLineItem(Origin + DirectionAt(AngleA) * LaserReach, Origin + DirectionAt(AngleB) * LaserReach);
+		const vec2 PointA = Origin + DirectionAt(AngleA) * HookReach;
+		const vec2 PointB = Origin + DirectionAt(AngleB) * HookReach;
+		vSectorFill.emplace_back(Origin, PointA, PointB, PointB);
+		vLines.emplace_back(PointA, PointB);
 	}
-	IGraphics::CLineItem HaloLines[(ArcSegments + 2) * 2];
-	for(int i = 0; i < ArcSegments + 2; ++i)
-	{
-		const vec2 From(Lines[i].m_X0, Lines[i].m_Y0);
-		const vec2 To(Lines[i].m_X1, Lines[i].m_Y1);
-		const vec2 Segment = To - From;
-		vec2 Offset(0.0f, 0.0f);
-		if(length(Segment) > 0.001f)
-			Offset = normalize(vec2(-Segment.y, Segment.x)) * 2.5f;
-		HaloLines[i * 2] = IGraphics::CLineItem(From + Offset, To + Offset);
-		HaloLines[i * 2 + 1] = IGraphics::CLineItem(From - Offset, To - Offset);
-	}
+	vLines.emplace_back(Origin, FirstArcPoint);
+	vLines.emplace_back(Origin, Origin + DirectionAt(HalfAngle) * HookReach);
+	std::vector<IGraphics::CLineItem> vCenterLine{IGraphics::CLineItem(Origin, Origin + Aim * HookReach)};
 
-	Graphics()->LinesBegin();
-	Graphics()->SetColor(ColorRGBA(0.0f, 0.12f, 0.16f, 0.95f));
-	Graphics()->LinesDraw(HaloLines, (ArcSegments + 2) * 2);
-	Graphics()->SetColor(ColorRGBA(0.05f, 0.95f, 1.0f, 1.0f));
-	Graphics()->LinesDraw(Lines, ArcSegments + 2);
-	Graphics()->LinesEnd();
-
-	IGraphics::CLineItem CenterLine(Origin, Origin + Aim * LaserReach);
-	Graphics()->LinesBegin();
-	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.95f));
-	Graphics()->LinesDraw(&CenterLine, 1);
-	Graphics()->LinesEnd();
-	Graphics()->SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Graphics()->SetColor(ColorRGBA(0.05f, 0.95f, 1.0f, 0.10f));
+	Graphics()->QuadsDrawFreeform(vSectorFill.data(), (int)vSectorFill.size());
+	Graphics()->QuadsEnd();
+	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 7.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
+	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 3.0f, ColorRGBA(0.05f, 0.95f, 1.0f, 1.0f));
+	DrawS1ndromWideLines(Graphics(), vCenterLine, CameraZoom, 5.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
+	DrawS1ndromWideLines(Graphics(), vCenterLine, CameraZoom, 2.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
 }
 
 '@
@@ -329,7 +355,7 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 	MainView.HSplitTop(26.0f, &Row, &MainView);
 	if(DoButton_CheckBox(&g_Config.m_ClHookAimShowFov, Localize("Show FOV sector"), g_Config.m_ClHookAimShowFov, &Row))
 		g_Config.m_ClHookAimShowFov ^= 1;
-	Ui()->DoToolTip(&g_Config.m_ClHookAimShowFov, &Row, Localize("Bright sector with an arc; its range equals the current laser reach"));
+	Ui()->DoToolTip(&g_Config.m_ClHookAimShowFov, &Row, Localize("Bright sector with an arc; its range equals the current hook reach"));
 
 	if(g_Config.m_ClHookAimShowFov || g_Config.m_ClHookAim)
 	{

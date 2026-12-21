@@ -18,9 +18,9 @@ $Anchor = "MACRO_CONFIG_INT(ClHookAim,"
 $NewSettings = @(
 	@{ Name = "ClHzTestMode"; Line = 'MACRO_CONFIG_INT(ClHzTestMode, cl_hz_test_mode, 0, 0, 1, CFGFLAG_CLIENT, "Enable TAS only in an authorized private test environment")' },
 	@{ Name = "ClHzAvoidLookahead"; Line = 'MACRO_CONFIG_INT(ClHzAvoidLookahead, cl_hz_avoid_lookahead, 4, 1, 12, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ticks of warning before Avoid Freeze changes horizontal input")' },
-	@{ Name = "ClHzTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzTrajectory, cl_hz_trajectory, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted local run and jump trajectory")' },
+	@{ Name = "ClHzTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzTrajectory, cl_hz_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted local run and jump trajectory")' },
 	@{ Name = "ClHzTrajectoryTicks"; Line = 'MACRO_CONFIG_INT(ClHzTrajectoryTicks, cl_hz_trajectory_ticks, 75, 16, 150, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Number of predicted character movement ticks to draw")' },
-	@{ Name = "ClHzGrenadeTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzGrenadeTrajectory, cl_hz_grenade_trajectory, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted grenade trajectory")' }
+	@{ Name = "ClHzGrenadeTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzGrenadeTrajectory, cl_hz_grenade_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted grenade trajectory")' }
 )
 foreach($Setting in $NewSettings) {
 	if($Config.Contains($Setting.Name)) {
@@ -426,9 +426,11 @@ void CControls::RenderS1ndromTrajectory()
 	const int Dummy = g_Config.m_ClDummy;
 	const int LocalId = GameClient()->m_Snap.m_LocalClientId;
 	const vec2 Origin = GameClient()->m_PredictedChar.m_Pos;
+	const float CameraZoom = std::max(0.1f, GameClient()->m_Camera.m_Zoom);
 	if(g_Config.m_ClHzTrajectory && LocalId >= 0 && LocalId < MAX_CLIENTS)
 	{
 		static std::vector<IGraphics::CLineItem> vLines;
+		static vec2 s_PredictedEnd(0.0f, 0.0f);
 		const int TrajectoryTicks = std::clamp(g_Config.m_ClHzTrajectoryTicks, 16, 150);
 		const int CurrentTick = Client()->GameTick(Dummy);
 		const CNetObj_PlayerInput &CurrentInput = m_aInputData[Dummy];
@@ -466,6 +468,7 @@ void CControls::RenderS1ndromTrajectory()
 				SimulatedCore.Move();
 				vLines.emplace_back(Previous, SimulatedCore.m_Pos);
 			}
+			s_PredictedEnd = SimulatedCore.m_Pos;
 			s_LastTrajectoryTick = CurrentTick;
 			s_LastTrajectoryDummy = Dummy;
 			s_LastTrajectoryLength = TrajectoryTicks;
@@ -474,13 +477,15 @@ void CControls::RenderS1ndromTrajectory()
 		}
 		if(!vLines.empty())
 		{
-			Graphics()->LinesBegin();
-			Graphics()->SetColor(ColorRGBA(0.0f, 0.04f, 0.05f, 0.95f));
-			Graphics()->LinesDraw(vLines.data(), vLines.size());
-			Graphics()->SetColor(ColorRGBA(0.12f, 0.95f, 0.78f, 0.95f));
-			Graphics()->LinesDraw(vLines.data(), vLines.size());
-			Graphics()->LinesEnd();
+			DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 7.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
+			DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 3.2f, ColorRGBA(1.0f, 0.82f, 0.05f, 1.0f));
 		}
+		const float MarkerSize = 5.0f * CameraZoom;
+		std::vector<IGraphics::CLineItem> vEndMarker{
+			IGraphics::CLineItem(s_PredictedEnd + vec2(-MarkerSize, -MarkerSize), s_PredictedEnd + vec2(MarkerSize, MarkerSize)),
+			IGraphics::CLineItem(s_PredictedEnd + vec2(-MarkerSize, MarkerSize), s_PredictedEnd + vec2(MarkerSize, -MarkerSize))};
+		DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 7.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
+		DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 2.5f, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
 	}
 
 	if(g_Config.m_ClHzGrenadeTrajectory && GameClient()->m_PredictedChar.m_ActiveWeapon == WEAPON_GRENADE)
@@ -492,6 +497,7 @@ void CControls::RenderS1ndromTrajectory()
 			const CTuningParams *pTuning = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy]);
 			const vec2 Start = Origin + Direction * (CCharacterCore::PhysicalSize() * 0.75f);
 			vec2 Previous = Start;
+			vec2 EndPos = Start;
 			static std::vector<IGraphics::CLineItem> vLines;
 			vLines.clear();
 			static std::vector<IGraphics::CLineItem> vImpactMarker;
@@ -507,27 +513,34 @@ void CControls::RenderS1ndromTrajectory()
 				if(Collision()->IntersectLine(Previous, Position, &CollisionPos, &BeforeCollisionPos) != 0)
 				{
 					vLines.emplace_back(Previous, CollisionPos);
-					constexpr float MarkerSize = 4.0f;
+					EndPos = CollisionPos;
+					const float MarkerSize = 5.0f * CameraZoom;
 					vImpactMarker.emplace_back(CollisionPos + vec2(-MarkerSize, -MarkerSize), CollisionPos + vec2(MarkerSize, MarkerSize));
 					vImpactMarker.emplace_back(CollisionPos + vec2(-MarkerSize, MarkerSize), CollisionPos + vec2(MarkerSize, -MarkerSize));
 					break;
 				}
 				vLines.emplace_back(Previous, Position);
 				Previous = Position;
+				EndPos = Position;
 			}
 			if(!vLines.empty())
 			{
-				Graphics()->LinesBegin();
-				Graphics()->SetColor(ColorRGBA(0.08f, 0.035f, 0.0f, 0.95f));
-				Graphics()->LinesDraw(vLines.data(), vLines.size());
-				Graphics()->SetColor(ColorRGBA(1.0f, 0.72f, 0.20f, 0.9f));
-				Graphics()->LinesDraw(vLines.data(), vLines.size());
+				DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 7.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
+				DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 3.0f, ColorRGBA(1.0f, 0.30f, 0.92f, 1.0f));
 				if(!vImpactMarker.empty())
 				{
-					Graphics()->SetColor(ColorRGBA(1.0f, 0.95f, 0.72f, 1.0f));
-					Graphics()->LinesDraw(vImpactMarker.data(), vImpactMarker.size());
+					DrawS1ndromWideLines(Graphics(), vImpactMarker, CameraZoom, 7.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
+					DrawS1ndromWideLines(Graphics(), vImpactMarker, CameraZoom, 3.0f, ColorRGBA(1.0f, 1.0f, 0.90f, 1.0f));
 				}
-				Graphics()->LinesEnd();
+				else
+				{
+					const float MarkerSize = 5.0f * CameraZoom;
+					std::vector<IGraphics::CLineItem> vEndMarker{
+						IGraphics::CLineItem(EndPos + vec2(-MarkerSize, -MarkerSize), EndPos + vec2(MarkerSize, MarkerSize)),
+						IGraphics::CLineItem(EndPos + vec2(-MarkerSize, MarkerSize), EndPos + vec2(MarkerSize, -MarkerSize))};
+					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 7.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
+					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 3.0f, ColorRGBA(1.0f, 1.0f, 0.90f, 1.0f));
+				}
 			}
 		}
 	}
@@ -552,9 +565,18 @@ Write-Utf8 $ControlsPath $Controls
 
 $PlayersPath = Join-Path $Root "src/game/client/components/players.cpp"
 $Players = Read-Utf8 $PlayersPath
-if(-not $Players.Contains("m_Controls.RenderS1ndromTrajectory();")) {
-	$Players = Replace-Once $Players "GameClient()->m_Controls.RenderS1ndromFov();" ("GameClient()->m_Controls.RenderS1ndromFov();" + $NL + [char]9 + "GameClient()->m_Controls.RenderS1ndromTrajectory();") "trajectory render call"
+	$PlayersWithoutEarlyTrajectory = [regex]::Replace($Players, '(?m)^[ \t]*GameClient\(\)->m_Controls\.RenderS1ndromTrajectory\(\);\r?\n', '')
+	if($PlayersWithoutEarlyTrajectory -cne $Players) {
+		$Players = $PlayersWithoutEarlyTrajectory
 	Write-Utf8 $PlayersPath $Players
+}
+$GameClientCpp = Join-Path $Root "src/game/client/gameclient.cpp"
+$GameClient = Read-Utf8 $GameClientCpp
+if(-not $GameClient.Contains("m_Controls.RenderS1ndromTrajectory();")) {
+	$FovCall = [char]9 + [char]9 + [char]9 + [char]9 + "m_Controls.RenderS1ndromFov();"
+	$TrajectoryCall = $FovCall + $NL + [char]9 + [char]9 + [char]9 + [char]9 + "m_Controls.RenderS1ndromTrajectory();"
+	$GameClient = Replace-Once $GameClient $FovCall $TrajectoryCall "late trajectory render call after map foreground"
+	Write-Utf8 $GameClientCpp $GameClient
 }
 
 # The shared HZ/S1ndrom key reader must cover every toggle and TAS command.

@@ -63,7 +63,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			5, 180, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "°");
 		Bind(0, "Hook Aim bind", "toggle cl_hook_aim");
 		Bind(1, "FOV display bind", "toggle cl_hook_aim_show_fov");
-		Note("FOV is drawn in the game world when enabled. Hook Aim only adjusts aim while hook is held and checks map collision.");
+		Note("Bright FOV sector is drawn over the map after foreground layers. Hook Aim checks line of sight and only adjusts aim while hook is held.");
 		break;
 	case 1:
 		Section("Avoid Freeze");
@@ -125,7 +125,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			16, 150, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
 		Check(&g_Config.m_ClHzGrenadeTrajectory, "Show grenade path");
 		Bind(7, "Grenade path bind", "toggle cl_hz_grenade_trajectory");
-		Note("Uses local DDNet physics and map collision. This is a visual guide and never presses movement keys.");
+		Note("Run, jump and grenade paths are shown by default. Uses local DDNet physics and map collision; it never presses movement keys.");
 		break;
 	case 6:
 		Section("Dummy");
