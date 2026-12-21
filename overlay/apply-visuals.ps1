@@ -213,12 +213,12 @@ $assistPrefixNew = $Tab + "else if(s_SelectedTab == 2)" + $NL + $Tab + "{" + $NL
 $ui = Replace-Once $ui $assistPrefixOld $assistPrefixNew "Assist tab branch"
 
 $assistEndOld = @'
-		Ui()->DoToolTip(&s_aBindReaders[5], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
+		DrawBind(5, "Dummy fast hammer key", "+toggle cl_dummy_hammer 1 0");
 	}
 }
 '@
 $assistEndNew = @'
-		Ui()->DoToolTip(&s_aBindReaders[5], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
+		DrawBind(5, "Dummy fast hammer key", "+toggle cl_dummy_hammer 1 0");
 	}
 	else
 	{

@@ -195,19 +195,14 @@ $ui = @'
 #include <game/client/ui.h>
 #include <game/localization.h>
 
-void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
+void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char *pLabel, const char *pCommand)
 {
-	static int s_SelectedTab = 0;
-	static CButtonContainer s_aTabs[3];
 	static CButtonContainer s_aBindReaders[6];
 	static CButtonContainer s_aBindClear[6];
 	static CBindSlot s_aBinds[6] = {
 		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
 		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT};
 	static bool s_BindsInitialized = false;
-
-	CUIRect Row, Label, Control, TabRow, TabButton;
-
 	if(!s_BindsInitialized)
 	{
 		const char *apCommands[6] = {
@@ -236,6 +231,32 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 		}
 		s_BindsInitialized = true;
 	}
+	if(Index < 0 || Index >= 6)
+		return;
+	CUIRect Row, Label, Control;
+	MainView.HSplitTop(29.0f, &Row, &MainView);
+	Row.VSplitLeft(190.0f, &Label, &Control);
+	Ui()->DoLabel(&Label, Localize(pLabel), 13.0f, TEXTALIGN_ML);
+	Control.VMargin(2.0f, &Control);
+	const CKeyBinder::CKeyReaderResult Result = GameClient()->m_KeyBinder.DoKeyReader(
+		&s_aBindReaders[Index], &s_aBindClear[Index], &Control, s_aBinds[Index], false);
+	if(!Result.m_Aborted && Result.m_Bind != s_aBinds[Index])
+	{
+		if(s_aBinds[Index].m_Key != KEY_UNKNOWN)
+			GameClient()->m_Binds.Bind(s_aBinds[Index].m_Key, "", false, s_aBinds[Index].m_ModifierMask);
+		if(Result.m_Bind.m_Key != KEY_UNKNOWN)
+			GameClient()->m_Binds.Bind(Result.m_Bind.m_Key, pCommand, false, Result.m_Bind.m_ModifierMask);
+		s_aBinds[Index] = Result.m_Bind;
+	}
+	if(Index == 5)
+		Ui()->DoToolTip(&s_aBindReaders[5], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
+}
+
+void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
+{
+	static int s_SelectedTab = 0;
+	static CButtonContainer s_aTabs[3];
+	CUIRect Row, Label, Control, TabRow, TabButton;
 
 	auto DrawCheckBox = [&](int *pValue, const char *pLabel, const char *pTooltip) {
 		MainView.HSplitTop(27.0f, &Row, &MainView);
@@ -254,20 +275,7 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 	};
 
 	auto DrawBind = [&](int Index, const char *pLabel, const char *pCommand) {
-		MainView.HSplitTop(29.0f, &Row, &MainView);
-		Row.VSplitLeft(190.0f, &Label, &Control);
-		Ui()->DoLabel(&Label, Localize(pLabel), 13.0f, TEXTALIGN_ML);
-		Control.VMargin(2.0f, &Control);
-		const CKeyBinder::CKeyReaderResult Result = GameClient()->m_KeyBinder.DoKeyReader(
-			&s_aBindReaders[Index], &s_aBindClear[Index], &Control, s_aBinds[Index], false);
-		if(!Result.m_Aborted && Result.m_Bind != s_aBinds[Index])
-		{
-			if(s_aBinds[Index].m_Key != KEY_UNKNOWN)
-				GameClient()->m_Binds.Bind(s_aBinds[Index].m_Key, "", false, s_aBinds[Index].m_ModifierMask);
-			if(Result.m_Bind.m_Key != KEY_UNKNOWN)
-				GameClient()->m_Binds.Bind(Result.m_Bind.m_Key, pCommand, false, Result.m_Bind.m_ModifierMask);
-			s_aBinds[Index] = Result.m_Bind;
-		}
+		RenderSettingsS1ndromBind(MainView, Index, pLabel, pCommand);
 	};
 
 	MainView.HSplitTop(32.0f, &Row, &MainView);
@@ -308,7 +316,6 @@ void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
 		MainView.HSplitTop(8.0f, nullptr, &MainView);
 		DrawSlider(&g_Config.m_ClS1ndromDummyHammerInterval, "Dummy hammer interval", 1, 25, Localize("ticks"));
 		DrawBind(5, "Dummy fast hammer key", "+toggle cl_dummy_hammer 1 0");
-		Ui()->DoToolTip(&s_aBindReaders[5], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
 	}
 }
 '@

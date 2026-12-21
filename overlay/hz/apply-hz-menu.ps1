@@ -21,6 +21,10 @@ $enum = 'SETTINGS_AIM,'
 if(([regex]::Matches($header, [regex]::Escape($decl))).Count -ne 1 -or ([regex]::Matches($header, '(?m)^\s*SETTINGS_AIM,\s*$')).Count -ne 1) { throw "Expected unique DDNet Aim renderer and enum entries." }
 $header = $header.Replace($decl, $decl + $NL + "`tvoid RenderSettingsHZ(CUIRect MainView);")
 $header = [regex]::Replace($header, '(?m)^(\s*)SETTINGS_AIM,\s*$', ('$1SETTINGS_AIM,' + $NL + '$1SETTINGS_HZ,'), 1)
+$hzDecl = 'void RenderSettingsHZ(CUIRect MainView);'
+$bindDecl = 'void RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char *pLabel, const char *pCommand);'
+if(([regex]::Matches($header, [regex]::Escape($hzDecl))).Count -ne 1 -or $header.Contains($bindDecl)) { throw "Expected one HZ renderer declaration and no shared bind helper declaration." }
+$header = $header.Replace($hzDecl, $hzDecl + $NL + "    " + $bindDecl)
 Write-Utf8 $MenusH $header
 
 $ConfigH = Join-Path $Root "src/engine/shared/config_variables.h"
