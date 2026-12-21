@@ -20,7 +20,10 @@ $NewSettings = @(
 	@{ Name = "ClHzAvoidLookahead"; Line = 'MACRO_CONFIG_INT(ClHzAvoidLookahead, cl_hz_avoid_lookahead, 4, 1, 12, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ticks of warning before Avoid Freeze changes horizontal input")' },
 	@{ Name = "ClHzTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzTrajectory, cl_hz_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted local run and jump trajectory")' },
 	@{ Name = "ClHzTrajectoryTicks"; Line = 'MACRO_CONFIG_INT(ClHzTrajectoryTicks, cl_hz_trajectory_ticks, 75, 16, 150, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Number of predicted character movement ticks to draw")' },
-	@{ Name = "ClHzGrenadeTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzGrenadeTrajectory, cl_hz_grenade_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted grenade trajectory")' }
+	@{ Name = "ClHzGrenadeTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzGrenadeTrajectory, cl_hz_grenade_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted grenade trajectory")' },
+	@{ Name = "ClHzTrajectoryWidth"; Line = 'MACRO_CONFIG_INT(ClHzTrajectoryWidth, cl_hz_trajectory_width, 3, 1, 8, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Width of HZ trajectory lines in pixels")' },
+	@{ Name = "ClHzShotgunLaser"; Line = 'MACRO_CONFIG_INT(ClHzShotgunLaser, cl_hz_shotgun_laser, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted ricocheting shotgun laser in DDNet mode")' },
+	@{ Name = "ClHookAimFovTheme"; Line = 'MACRO_CONFIG_INT(ClHookAimFovTheme, cl_hook_aim_fov_theme, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV sector color theme: cyan, winter, amber, violet")' }
 )
 foreach($Setting in $NewSettings) {
 	if($Config.Contains($Setting.Name)) {
@@ -100,6 +103,9 @@ $Controls = Read-Utf8 $ControlsPath
 if(-not $Controls.Contains("#include <game/gamecore.h>")) {
 	$Controls = Replace-Once $Controls "#include <game/collision.h>" ("#include <game/collision.h>" + $NL + "#include <game/gamecore.h>") "game core include"
 }
+if(-not $Controls.Contains("#include <game/mapitems.h>")) {
+	$Controls = Replace-Once $Controls "#include <game/collision.h>" ("#include <game/collision.h>" + $NL + "#include <game/mapitems.h>") "map tile constants include"
+}
 
 # Freeze tiles must be detected on first predicted center entry. The old radius-depth gate reacted after the tee was already well inside the tile.
 $FreezeBlockPattern = '(?s)\s+const int MapWidth = Collision\(\)->GetWidth\(\);\s+if\(MapWidth > 0\)\s+\{\s+const int TileX = FreezeTileIndex % MapWidth;.*?if\(Penetration >= CCharacterCore::PhysicalSize\(\) \* 0\.5f\)\s+return Tick;\s+\}\s+\}'
@@ -134,11 +140,11 @@ if($TasCallbackMatches.Count -eq 1) {
 if(-not $Controls.Contains('"hz_tas_record"')) {
 	$ConsoleAnchor = 'Console()->Register("tp_to_cursor", "", CFGFLAG_CLIENT, ConTpToCursor, this, "Practice: teleport yourself to your cursor");'
 	$TasRegistration = @'
-Console()->Register("hz_tas_record", "", CFGFLAG_CLIENT, ConHzTasRecord, this, "Record up to 60 seconds of inputs in private test mode");
-	Console()->Register("hz_tas_play", "", CFGFLAG_CLIENT, ConHzTasPlay, this, "Replay the current input recording in private test mode");
-	Console()->Register("hz_tas_pause", "", CFGFLAG_CLIENT, ConHzTasPause, this, "Pause or resume HZ TAS recording or playback");
-	Console()->Register("hz_tas_step", "", CFGFLAG_CLIENT, ConHzTasStep, this, "Send one recorded frame while HZ TAS playback is paused");
-	Console()->Register("hz_tas_stop", "", CFGFLAG_CLIENT, ConHzTasStop, this, "Stop TAS recording or playback");
+Console()->Register("hz_tas_record", "", CFGFLAG_CLIENT, ConHzTasRecord, this, "Записать до 60 секунд ввода в режиме тестирования");
+	Console()->Register("hz_tas_play", "", CFGFLAG_CLIENT, ConHzTasPlay, this, "Воспроизвести сохранённую запись в режиме тестирования");
+	Console()->Register("hz_tas_pause", "", CFGFLAG_CLIENT, ConHzTasPause, this, "Поставить TAS на паузу или продолжить запись/воспроизведение");
+	Console()->Register("hz_tas_step", "", CFGFLAG_CLIENT, ConHzTasStep, this, "Отправить один кадр записи, пока TAS на паузе");
+	Console()->Register("hz_tas_stop", "", CFGFLAG_CLIENT, ConHzTasStop, this, "Остановить запись или воспроизведение TAS");
 '@
 	$Controls = Replace-Once $Controls $ConsoleAnchor ($TasRegistration + $NL + [char]9 + $ConsoleAnchor) "TAS command registration"
 	$TasCallbacks = @'
@@ -148,7 +154,7 @@ void CControls::ConHzTasRecord(IConsole::IResult *pResult, void *pUserData)
 	CControls *pSelf = (CControls *)pUserData;
 	if(!g_Config.m_ClHzTestMode || pSelf->Client()->State() != IClient::STATE_ONLINE || !pSelf->GameClient()->m_Snap.m_pLocalCharacter)
 	{
-		pSelf->GameClient()->Echo(Localize("Enable HZ test mode on an authorized private test server first"));
+		pSelf->GameClient()->Echo("Сначала включите режим тестирования на разрешённом сервере");
 		return;
 	}
 	pSelf->m_vHzTasFrames.clear();
@@ -162,7 +168,7 @@ void CControls::ConHzTasRecord(IConsole::IResult *pResult, void *pUserData)
 	pSelf->m_vHzTasFrames.reserve((size_t)std::max(1, pSelf->Client()->GameTickSpeed()) * 60);
 	pSelf->m_HzTasRecording = true;
 	pSelf->m_HzTasLastRecordTick = -1;
-	pSelf->GameClient()->Echo(Localize("HZ TAS recording started (maximum 60 seconds)"));
+		pSelf->GameClient()->Echo("Запись TAS началась (не более 60 секунд)");
 }
 
 void CControls::ConHzTasPlay(IConsole::IResult *pResult, void *pUserData)
@@ -173,7 +179,7 @@ void CControls::ConHzTasPlay(IConsole::IResult *pResult, void *pUserData)
 		pSelf->Client()->State() != IClient::STATE_ONLINE ||
 		!pSelf->GameClient()->m_Snap.m_pLocalCharacter || pSelf->m_vHzTasFrames.empty())
 	{
-		pSelf->GameClient()->Echo(Localize("Enable private test mode and record a TAS first"));
+		pSelf->GameClient()->Echo("Сначала включите режим тестирования и запишите TAS");
 		return;
 	}
 	pSelf->m_HzTasRecording = false;
@@ -197,7 +203,7 @@ void CControls::ConHzTasPlay(IConsole::IResult *pResult, void *pUserData)
 	pSelf->m_HzTasLastRecordedNextWeapon = pSelf->m_vHzTasFrames.front().m_NextWeapon;
 	pSelf->m_HzTasLastRecordedPrevWeapon = pSelf->m_vHzTasFrames.front().m_PrevWeapon;
 	pSelf->m_HzTasLastPlaybackTick = -1;
-	pSelf->GameClient()->Echo(Localize("HZ TAS playback started"));
+		pSelf->GameClient()->Echo("Воспроизведение TAS началось");
 }
 
 void CControls::ConHzTasPause(IConsole::IResult *pResult, void *pUserData)
@@ -206,12 +212,12 @@ void CControls::ConHzTasPause(IConsole::IResult *pResult, void *pUserData)
 	CControls *pSelf = (CControls *)pUserData;
 	if(!pSelf->m_HzTasRecording && !pSelf->m_HzTasPlayback)
 	{
-		pSelf->GameClient()->Echo(Localize("Start TAS recording or playback first"));
+		pSelf->GameClient()->Echo("Сначала начните запись или воспроизведение TAS");
 		return;
 	}
 	pSelf->m_HzTasPaused = !pSelf->m_HzTasPaused;
 	pSelf->m_HzTasStepRequested = false;
-	pSelf->GameClient()->Echo(pSelf->m_HzTasPaused ? Localize("HZ TAS paused") : Localize("HZ TAS resumed"));
+	pSelf->GameClient()->Echo(pSelf->m_HzTasPaused ? "TAS на паузе" : "Воспроизведение TAS продолжено");
 }
 
 void CControls::ConHzTasStep(IConsole::IResult *pResult, void *pUserData)
@@ -220,7 +226,7 @@ void CControls::ConHzTasStep(IConsole::IResult *pResult, void *pUserData)
 	CControls *pSelf = (CControls *)pUserData;
 	if(!pSelf->m_HzTasPlayback || !pSelf->m_HzTasPaused)
 	{
-		pSelf->GameClient()->Echo(Localize("Pause HZ TAS playback before stepping one frame"));
+		pSelf->GameClient()->Echo("Поставьте TAS на паузу перед шагом на один кадр");
 		return;
 	}
 	pSelf->m_HzTasStepRequested = true;
@@ -244,7 +250,7 @@ void CControls::ConHzTasStop(IConsole::IResult *pResult, void *pUserData)
 		pSelf->m_aInputData[Dummy].m_Fire = (pSelf->m_aLastData[Dummy].m_Fire + 1) & INPUT_STATE_MASK;
 		pSelf->m_HzTasPlaybackFireParity = 0;
 	}
-	pSelf->GameClient()->Echo(Localize("HZ TAS stopped"));
+	pSelf->GameClient()->Echo("TAS остановлен");
 }
 
 '@
@@ -356,7 +362,7 @@ $AssistNew = @'
 				m_HzTasPaused = false;
 				m_HzTasOutputValid = false;
 				m_HzTasReleaseFireNextTick = m_HzTasPlaybackFireParity != 0;
-				GameClient()->Echo(Localize("HZ TAS playback completed"));
+				GameClient()->Echo("Воспроизведение TAS завершено");
 			}
 		}
 
@@ -393,7 +399,7 @@ $AssistNew = @'
 				if(m_vHzTasFrames.size() >= MaxFrames)
 				{
 					m_HzTasRecording = false;
-					GameClient()->Echo(Localize("HZ TAS recording reached the 60 second limit"));
+					GameClient()->Echo("Запись TAS достигла предела в 60 секунд");
 				}
 			}
 		}
@@ -477,15 +483,56 @@ void CControls::RenderS1ndromTrajectory()
 		}
 		if(!vLines.empty())
 		{
-			DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 7.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
-			DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 3.2f, ColorRGBA(1.0f, 0.82f, 0.05f, 1.0f));
+			DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
+			DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth, ColorRGBA(0.25f, 0.95f, 0.65f, 1.0f));
 		}
 		const float MarkerSize = 5.0f * CameraZoom;
 		std::vector<IGraphics::CLineItem> vEndMarker{
 			IGraphics::CLineItem(s_PredictedEnd + vec2(-MarkerSize, -MarkerSize), s_PredictedEnd + vec2(MarkerSize, MarkerSize)),
 			IGraphics::CLineItem(s_PredictedEnd + vec2(-MarkerSize, MarkerSize), s_PredictedEnd + vec2(MarkerSize, -MarkerSize))};
-		DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 7.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
+		DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
 		DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 2.5f, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+	}
+
+	if(g_Config.m_ClHzShotgunLaser && GameClient()->m_PredictedChar.m_ActiveWeapon == WEAPON_SHOTGUN && GameClient()->m_GameInfo.m_PredictDDRace)
+	{
+		const CTuningParams *pTuning = GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy]);
+		vec2 Direction(m_aInputData[Dummy].m_TargetX, m_aInputData[Dummy].m_TargetY);
+		if(length(Direction) > 0.001f)
+		{
+			Direction = normalize(Direction);
+			vec2 From = Origin;
+			float Energy = pTuning->m_LaserReach;
+			static std::vector<IGraphics::CLineItem> vShotgunLaser;
+			vShotgunLaser.clear();
+			for(int Bounce = 0; Bounce <= pTuning->m_LaserBounceNum && Energy > 0.0f; ++Bounce)
+			{
+				const vec2 To = From + Direction * Energy;
+				vec2 CollisionPos, BeforeCollisionPos;
+				int TeleNumber = 0;
+				const int Hit = Collision()->IntersectLineTeleWeapon(From, To, &CollisionPos, &BeforeCollisionPos, &TeleNumber);
+				if(TeleNumber != 0)
+				{
+					vShotgunLaser.emplace_back(From, BeforeCollisionPos);
+					break; // The server chooses the weapon-teleport exit.
+				}
+				if(Hit == 0)
+				{
+					vShotgunLaser.emplace_back(From, To);
+					break;
+				}
+				vShotgunLaser.emplace_back(From, BeforeCollisionPos);
+				vec2 BouncePos = BeforeCollisionPos;
+				vec2 BounceDir = Direction * 4.0f;
+				Collision()->MovePoint(&BouncePos, &BounceDir, 1.0f, nullptr);
+				const float Travelled = distance(From, BouncePos);
+				Energy -= Travelled + pTuning->m_LaserBounceCost;
+				From = BouncePos;
+				Direction = normalize(BounceDir);
+			}
+			DrawS1ndromWideLines(Graphics(), vShotgunLaser, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
+			DrawS1ndromWideLines(Graphics(), vShotgunLaser, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth, ColorRGBA(1.0f, 0.25f, 0.28f, 1.0f));
+		}
 	}
 
 	if(g_Config.m_ClHzGrenadeTrajectory && GameClient()->m_PredictedChar.m_ActiveWeapon == WEAPON_GRENADE)
@@ -525,12 +572,12 @@ void CControls::RenderS1ndromTrajectory()
 			}
 			if(!vLines.empty())
 			{
-				DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 7.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
-				DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 3.0f, ColorRGBA(1.0f, 0.30f, 0.92f, 1.0f));
+				DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
+				DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth, ColorRGBA(0.55f, 0.55f, 1.0f, 1.0f));
 				if(!vImpactMarker.empty())
 				{
-					DrawS1ndromWideLines(Graphics(), vImpactMarker, CameraZoom, 7.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
-					DrawS1ndromWideLines(Graphics(), vImpactMarker, CameraZoom, 3.0f, ColorRGBA(1.0f, 1.0f, 0.90f, 1.0f));
+					DrawS1ndromWideLines(Graphics(), vImpactMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
+					DrawS1ndromWideLines(Graphics(), vImpactMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth, ColorRGBA(1.0f, 1.0f, 0.90f, 1.0f));
 				}
 				else
 				{
@@ -538,8 +585,8 @@ void CControls::RenderS1ndromTrajectory()
 					std::vector<IGraphics::CLineItem> vEndMarker{
 						IGraphics::CLineItem(EndPos + vec2(-MarkerSize, -MarkerSize), EndPos + vec2(MarkerSize, MarkerSize)),
 						IGraphics::CLineItem(EndPos + vec2(-MarkerSize, MarkerSize), EndPos + vec2(MarkerSize, -MarkerSize))};
-					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 7.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
-					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 3.0f, ColorRGBA(1.0f, 1.0f, 0.90f, 1.0f));
+					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
+					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth, ColorRGBA(1.0f, 1.0f, 0.90f, 1.0f));
 				}
 			}
 		}

@@ -254,6 +254,8 @@ void CControls::RenderS1ndromFov()
 	Aim = normalize(Aim);
 
 	const float HalfAngle = std::clamp((float)g_Config.m_ClHookAimFov, 5.0f, 180.0f) * pi / 360.0f;
+	const ColorRGBA FovColor[] = {ColorRGBA(0.05f, 0.95f, 1.0f, 1.0f), ColorRGBA(0.92f, 0.20f, 0.25f, 1.0f), ColorRGBA(1.0f, 0.66f, 0.12f, 1.0f), ColorRGBA(0.72f, 0.42f, 1.0f, 1.0f)};
+	const ColorRGBA FovAccent = FovColor[std::clamp(g_Config.m_ClHookAimFovTheme, 0, 3)];
 	const float HookReach = std::max(32.0f, static_cast<float>(GameClient()->GetTuning(GameClient()->m_aLocalTuneZone[Dummy])->m_HookLength));
 	const float CameraZoom = std::max(0.1f, GameClient()->m_Camera.m_Zoom);
 	constexpr int ArcSegments = 64;
@@ -283,11 +285,11 @@ void CControls::RenderS1ndromFov()
 
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();
-	Graphics()->SetColor(ColorRGBA(0.05f, 0.95f, 1.0f, 0.10f));
+	Graphics()->SetColor(ColorRGBA(FovAccent.r, FovAccent.g, FovAccent.b, 0.10f));
 	Graphics()->QuadsDrawFreeform(vSectorFill.data(), (int)vSectorFill.size());
 	Graphics()->QuadsEnd();
 	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 7.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
-	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 3.0f, ColorRGBA(0.05f, 0.95f, 1.0f, 1.0f));
+	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 3.0f, FovAccent);
 	DrawS1ndromWideLines(Graphics(), vCenterLine, CameraZoom, 5.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
 	DrawS1ndromWideLines(Graphics(), vCenterLine, CameraZoom, 2.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
 }

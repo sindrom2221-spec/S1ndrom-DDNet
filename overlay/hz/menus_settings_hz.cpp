@@ -13,40 +13,40 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 {
 	static int s_SelectedTab = 0;
 	static CButtonContainer s_aTabs[7];
-	static const char *apTabs[] = {"Aim", "Avoid", "TAS", "Misc", "Visuals", "Fly Helper", "Dummy"};
+	static const char *apTabs[] = {"Прицел", "Избегание", "TAS", "Движение", "Визуализация", "Траектории", "Дамми"};
 	static const char *apTabNumbers[] = {"01", "02", "03", "04", "05", "06", "07"};
-	static const char *apTabHints[] = {"Aim and FOV", "Freeze prediction", "Record and replay", "Movement tools", "Player effects", "Jump preview", "Dummy controls"};
+	static const char *apTabHints[] = {"Крюк и сектор FOV", "Прогноз фриза", "Запись и повтор", "Управление движением", "Эффекты игроков", "Прыжки и оружие", "Настройки дамми"};
 	static const ColorRGBA s_aTabAccent[] = {
-		ColorRGBA(0.20f, 0.86f, 1.00f, 1.0f),
-		ColorRGBA(0.34f, 0.94f, 0.70f, 1.0f),
-		ColorRGBA(1.00f, 0.70f, 0.30f, 1.0f),
-		ColorRGBA(0.76f, 0.58f, 1.00f, 1.0f),
-		ColorRGBA(1.00f, 0.48f, 0.72f, 1.0f),
-		ColorRGBA(0.42f, 0.76f, 1.00f, 1.0f),
-		ColorRGBA(1.00f, 0.78f, 0.36f, 1.0f)};
+		ColorRGBA(0.92f, 0.22f, 0.27f, 1.0f),
+		ColorRGBA(0.18f, 0.72f, 0.48f, 1.0f),
+		ColorRGBA(0.98f, 0.70f, 0.24f, 1.0f),
+		ColorRGBA(0.18f, 0.72f, 0.48f, 1.0f),
+		ColorRGBA(0.92f, 0.22f, 0.27f, 1.0f),
+		ColorRGBA(0.30f, 0.68f, 0.95f, 1.0f),
+		ColorRGBA(0.98f, 0.70f, 0.24f, 1.0f)};
 	const ColorRGBA Accent = s_aTabAccent[s_SelectedTab];
 	CUIRect Row, Header, HeaderBrand, HeaderText, HeaderTitle, HeaderHint, HeaderStatus;
 	CUIRect Sidebar, NavHeader, Content, PanelHeader, PanelAccent, PanelText, PanelTitle, PanelHint, PanelStatus;
 	CUIRect Tab, Rail, NumberBadge, TabText, TabTitle, TabHint, Label, Control, Divider;
 	MainView.HSplitTop(52.0f, &Header, &MainView);
-	Header.Draw(ColorRGBA(0.055f, 0.075f, 0.105f, 0.97f), IGraphics::CORNER_ALL, 8.0f);
+	Header.Draw(ColorRGBA(0.055f, 0.095f, 0.085f, 0.98f), IGraphics::CORNER_ALL, 8.0f);
 	Header.Margin(10.0f, &HeaderText);
 	HeaderText.VSplitLeft(38.0f, &HeaderBrand, &HeaderText);
 	HeaderBrand.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.20f), IGraphics::CORNER_ALL, 6.0f);
 	Ui()->DoLabel(&HeaderBrand, "HZ", 16.0f, TEXTALIGN_MC);
 	HeaderText.VSplitRight(76.0f, &HeaderText, &HeaderStatus);
 	HeaderStatus.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.15f), IGraphics::CORNER_ALL, 6.0f);
-	Ui()->DoLabel(&HeaderStatus, Localize("7 MODULES"), 9.5f, TEXTALIGN_MC);
+	Ui()->DoLabel(&HeaderStatus, Localize("7 РАЗДЕЛОВ"), 9.5f, TEXTALIGN_MC);
 	HeaderText.Margin(10.0f, &HeaderText);
 	HeaderText.HSplitTop(19.0f, &HeaderTitle, &HeaderHint);
-	Ui()->DoLabel(&HeaderTitle, Localize("HZ CONTROL CENTER"), 15.0f, TEXTALIGN_ML);
-	Ui()->DoLabel(&HeaderHint, Localize("Movement, visuals and practice tools"), 10.0f, TEXTALIGN_ML);
+	Ui()->DoLabel(&HeaderTitle, Localize("HZ — ЗИМНИЙ РЕЖИМ"), 15.0f, TEXTALIGN_ML);
+	Ui()->DoLabel(&HeaderHint, Localize("Движение, визуальные настройки и тренировка"), 10.0f, TEXTALIGN_ML);
 	MainView.HSplitTop(8.0f, nullptr, &MainView);
 	MainView.VSplitLeft(166.0f, &Sidebar, &Content);
-	Sidebar.Draw(ColorRGBA(0.055f, 0.075f, 0.105f, 0.94f), IGraphics::CORNER_ALL, 8.0f);
+	Sidebar.Draw(ColorRGBA(0.055f, 0.095f, 0.085f, 0.96f), IGraphics::CORNER_ALL, 8.0f);
 	Sidebar.Margin(8.0f, &Sidebar);
 	Sidebar.HSplitTop(22.0f, &NavHeader, &Sidebar);
-	Ui()->DoLabel(&NavHeader, Localize("MODULES"), 10.0f, TEXTALIGN_ML);
+	Ui()->DoLabel(&NavHeader, Localize("РАЗДЕЛЫ"), 10.0f, TEXTALIGN_ML);
 	for(int i = 0; i < 7; ++i)
 	{
 		Sidebar.HSplitTop(44.0f, &Tab, &Sidebar);
@@ -73,7 +73,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			s_SelectedTab = i;
 		Sidebar.HSplitTop(4.0f, nullptr, &Sidebar);
 	}
-	Content.Draw(ColorRGBA(0.065f, 0.085f, 0.115f, 0.96f), IGraphics::CORNER_ALL, 8.0f);
+	Content.Draw(ColorRGBA(0.065f, 0.095f, 0.085f, 0.97f), IGraphics::CORNER_ALL, 8.0f);
 	Content.Margin(12.0f, &Content);
 	Content.HSplitTop(52.0f, &PanelHeader, &Content);
 	PanelHeader.Draw(ColorRGBA(0.095f, 0.12f, 0.155f, 0.98f), IGraphics::CORNER_ALL, 6.0f);
@@ -82,7 +82,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	PanelText.Margin(9.0f, &PanelText);
 	PanelText.VSplitRight(70.0f, &PanelText, &PanelStatus);
 	PanelStatus.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.14f), IGraphics::CORNER_ALL, 5.0f);
-	Ui()->DoLabel(&PanelStatus, Localize("ACTIVE"), 9.0f, TEXTALIGN_MC);
+	Ui()->DoLabel(&PanelStatus, Localize("ОТКРЫТО"), 9.0f, TEXTALIGN_MC);
 	PanelText.HSplitTop(21.0f, &PanelTitle, &PanelHint);
 	Ui()->DoLabel(&PanelTitle, Localize(apTabs[s_SelectedTab]), 15.0f, TEXTALIGN_ML);
 	Ui()->DoLabel(&PanelHint, Localize(apTabHints[s_SelectedTab]), 10.0f, TEXTALIGN_ML);
@@ -121,6 +121,11 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Ui()->DoLabel(&Label, Localize("FOV angle"), 13.0f, TEXTALIGN_ML);
 		Ui()->DoScrollbarOption(&g_Config.m_ClHookAimFov, &g_Config.m_ClHookAimFov, &Control, "",
 			5, 180, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "°");
+		Content.HSplitTop(30.0f, &Row, &Content);
+		Row.VSplitLeft(190.0f, &Label, &Control);
+		Ui()->DoLabel(&Label, Localize("Тема FOV (0–3)"), 13.0f, TEXTALIGN_ML);
+		Ui()->DoScrollbarOption(&g_Config.m_ClHookAimFovTheme, &g_Config.m_ClHookAimFovTheme, &Control, "", 0, 3, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "");
+		Note("Цвета FOV: 0 — голубой, 1 — новогодний, 2 — янтарный, 3 — фиолетовый.");
 		Bind(0, "Hook Aim bind", "toggle cl_hook_aim");
 		Bind(1, "FOV display bind", "toggle cl_hook_aim_show_fov");
 		Note("Bright FOV sector is drawn over the map after foreground layers. Hook Aim checks line of sight and only adjusts aim while hook is held.");
@@ -137,17 +142,17 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Note("Use Avoid only where server rules allow movement assistance. Local physics cannot predict teleports or server corrections.");
 		break;
 	case 2:
-		Section("TAS — test mode");
-		Check(&g_Config.m_ClHzTestMode, "Enable private test mode");
-		Bind(8, "Test mode bind", "toggle cl_hz_test_mode");
-		Note(g_Config.m_ClHzTestMode ? "TEST MODE ACTIVE: use only on a server where the administrator has authorized it." : "Test mode is off. TAS input playback requires explicit activation on an authorized test server.");
-		Section("TAS controls");
-		Bind(9, "Start recording", "hz_tas_record");
-		Bind(10, "Play recording", "hz_tas_play");
-		Bind(11, "Stop TAS", "hz_tas_stop");
-		Bind(18, "Pause / resume", "hz_tas_pause");
-		Bind(19, "Single frame step", "hz_tas_step");
-		Note("Records up to 60 seconds in memory. Pause stops playback input; one step sends the next recorded frame.");
+		Section("TAS — режим тестирования");
+		Check(&g_Config.m_ClHzTestMode, "Включить режим тестирования");
+		Bind(8, "Клавиша режима тестирования", "toggle cl_hz_test_mode");
+		Note(g_Config.m_ClHzTestMode ? "РЕЖИМ ТЕСТИРОВАНИЯ ВКЛЮЧЁН: используйте только на сервере, где администратор разрешил это." : "Режим тестирования выключен. Для воспроизведения TAS его нужно включить вручную на разрешённом сервере.");
+		Section("Управление TAS");
+		Bind(9, "Начать запись", "hz_tas_record");
+		Bind(10, "Воспроизвести запись", "hz_tas_play");
+		Bind(11, "Остановить TAS", "hz_tas_stop");
+		Bind(18, "Пауза / продолжить", "hz_tas_pause");
+		Bind(19, "Шаг на один кадр", "hz_tas_step");
+		Note("Запись хранится в памяти до 60 секунд. Пауза останавливает отправку ввода, шаг отправляет следующий кадр.");
 		break;
 	case 3:
 		Section("Movement assists");
@@ -185,6 +190,11 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			16, 150, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
 		Check(&g_Config.m_ClHzGrenadeTrajectory, "Show grenade path");
 		Bind(7, "Grenade path bind", "toggle cl_hz_grenade_trajectory");
+		Check(&g_Config.m_ClHzShotgunLaser, "Показывать рикошеты лазера дробовика (DDNet)");
+		Content.HSplitTop(30.0f, &Row, &Content);
+		Row.VSplitLeft(190.0f, &Label, &Control);
+		Ui()->DoLabel(&Label, Localize("Толщина траекторий"), 13.0f, TEXTALIGN_ML);
+		Ui()->DoScrollbarOption(&g_Config.m_ClHzTrajectoryWidth, &g_Config.m_ClHzTrajectoryWidth, &Control, "", 1, 8, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("пикс."));
 		Note("Run, jump and grenade paths are shown by default. Uses local DDNet physics and map collision; it never presses movement keys.");
 		break;
 	case 6:
