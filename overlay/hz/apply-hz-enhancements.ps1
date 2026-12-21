@@ -73,7 +73,13 @@ $FreezeBlockPattern = '(?s)\s+const int MapWidth = Collision\(\)->GetWidth\(\);\
 if([regex]::IsMatch($Controls, $FreezeBlockPattern)) {
 	$Controls = [regex]::Replace($Controls, $FreezeBlockPattern, "`n`t`t`t`treturn Tick;`n`t`t`t}", 1)
 }
-$Controls = Replace-Once $Controls "if(CurrentHit >= 0 && CurrentHit <= 2)" "if(CurrentHit >= 0 && CurrentHit <= g_Config.m_ClHzAvoidLookahead)" "configurable Avoid reaction window"
+$AvoidOld = "if(CurrentHit >= 0 && CurrentHit <= 2)"
+$AvoidNew = "if(CurrentHit >= 0 && CurrentHit <= g_Config.m_ClHzAvoidLookahead)"
+if($Controls.Contains($AvoidOld)) {
+	$Controls = Replace-Once $Controls $AvoidOld $AvoidNew "configurable Avoid reaction window"
+} elseif(-not $Controls.Contains($AvoidNew)) {
+	throw "Could not find the Avoid Freeze reaction window."
+}
 
 # Make HZ TAS commands explicit, bounded to one minute, and disabled unless the user enables private test mode.
 if(-not $Controls.Contains('"hz_tas_record"')) {
@@ -202,7 +208,11 @@ $AssistNew = @'
 			}
 		}
 '@
-$Controls = Replace-Once $Controls $AssistOld $AssistNew "TAS input capture and playback"
+if($Controls.Contains($AssistOld)) {
+	$Controls = Replace-Once $Controls $AssistOld $AssistNew "TAS input capture and playback"
+} elseif(-not $Controls.Contains("TAS playback is visible and test-mode gated")) {
+	throw "Could not find the TAS input insertion point."
+}
 
 # Draw a local predicted Tee path and a collision-limited grenade arc. These render only; neither changes input.
 if(-not $Controls.Contains("void CControls::RenderS1ndromTrajectory()")) {
@@ -349,4 +359,27 @@ if($Settings.Contains("static CButtonContainer s_aBindReaders[6];")) {
 
 # Apply the prepared HZ page after updating its shared key reader.
 Copy-Item (Join-Path $env:GITHUB_WORKSPACE "overlay/hz/menus_settings_hz.cpp") (Join-Path $Root "src/game/client/components/menus_settings_hz.cpp") -Force
-Write-Host "Added HZ movement and grenade trajectory previews, improved freeze prediction, bindable HZ settings, and explicitly gated TAS recording/playback."
+
+# Hide the legacy tabs while preserving their enum values, implementation files, and saved configuration.
+$MenusSettingsPath = Join-Path $Root "src/game/client/components/menus_settings.cpp"
+$MenusSettings = Read-Utf8 $MenusSettingsPath
+if(-not $MenusSettings.Contains("g_Config.m_UiSettingsPage = SETTINGS_HZ; // route hidden legacy tabs")) {
+	$TabArrayAnchor = "const char *apTabs[SETTINGS_LENGTH] = {"
+	$HiddenPageGuard = @'
+if(g_Config.m_UiSettingsPage == SETTINGS_S1NDROM || g_Config.m_UiSettingsPage == SETTINGS_AIM)
+	g_Config.m_UiSettingsPage = SETTINGS_HZ; // route hidden legacy tabs
+'@
+	$MenusSettings = Replace-Once $MenusSettings $TabArrayAnchor ($HiddenPageGuard + $NL + $TabArrayAnchor) "route legacy selected pages to HZ"
+	$MenusSettings = Replace-Once $MenusSettings 'Localize("S1ndrom"),' '"",' "hide S1ndrom settings tab label"
+	$MenusSettings = Replace-Once $MenusSettings 'Localize("DDNet Aim"),' '"",' "hide DDNet Aim settings tab label"
+	$LoopAnchor = "for(int i = 0; i < SETTINGS_LENGTH; i++)`n`t{"
+	$LoopReplacement = @'
+for(int i = 0; i < SETTINGS_LENGTH; i++)
+	{
+		if(i == SETTINGS_S1NDROM || i == SETTINGS_AIM)
+			continue;
+'@
+	$MenusSettings = Replace-Once $MenusSettings $LoopAnchor $LoopReplacement "omit legacy tab buttons"
+	Write-Utf8 $MenusSettingsPath $MenusSettings
+}
+Write-Host "Added HZ training tools and hid the legacy S1ndrom and DDNet Aim navigation tabs without removing their settings or configuration."
