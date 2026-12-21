@@ -238,8 +238,22 @@ void CControls::RenderS1ndromFov()
 		const float AngleB = -HalfAngle + 2.0f * HalfAngle * (i + 1) / ArcSegments;
 		Lines[2 + i] = IGraphics::CLineItem(Origin + DirectionAt(AngleA) * LaserReach, Origin + DirectionAt(AngleB) * LaserReach);
 	}
+	IGraphics::CLineItem HaloLines[(ArcSegments + 2) * 2];
+	for(int i = 0; i < ArcSegments + 2; ++i)
+	{
+		const vec2 From(Lines[i].m_X0, Lines[i].m_Y0);
+		const vec2 To(Lines[i].m_X1, Lines[i].m_Y1);
+		const vec2 Segment = To - From;
+		vec2 Offset(0.0f, 0.0f);
+		if(length(Segment) > 0.001f)
+			Offset = normalize(vec2(-Segment.y, Segment.x)) * 2.5f;
+		HaloLines[i * 2] = IGraphics::CLineItem(From + Offset, To + Offset);
+		HaloLines[i * 2 + 1] = IGraphics::CLineItem(From - Offset, To - Offset);
+	}
 
 	Graphics()->LinesBegin();
+	Graphics()->SetColor(ColorRGBA(0.0f, 0.12f, 0.16f, 0.95f));
+	Graphics()->LinesDraw(HaloLines, (ArcSegments + 2) * 2);
 	Graphics()->SetColor(ColorRGBA(0.05f, 0.95f, 1.0f, 1.0f));
 	Graphics()->LinesDraw(Lines, ArcSegments + 2);
 	Graphics()->LinesEnd();

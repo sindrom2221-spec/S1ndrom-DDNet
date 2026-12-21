@@ -1,6 +1,8 @@
 /* HZ settings: grouped controls, training visuals, and private-server TAS. */
 #include "menus.h"
 
+#include <base/color.h>
+
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
 #include <game/client/gameclient.h>
@@ -12,12 +14,14 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	static int s_SelectedTab = 0;
 	static CButtonContainer s_aTabs[7];
 	static const char *apTabs[] = {"Aim", "Avoid", "TAS", "Misc", "Visuals", "Fly Helper", "Dummy"};
-	CUIRect Row, Sidebar, Content, Tab, Label, Control;
+	CUIRect Row, Sidebar, Content, Tab, Label, Control, Divider;
 	MainView.HSplitTop(34.0f, &Row, &MainView);
-	Ui()->DoLabel(&Row, Localize("HZ"), 20.0f, TEXTALIGN_ML);
+	Ui()->DoLabel(&Row, Localize("HZ  |  Training and visual tools"), 20.0f, TEXTALIGN_ML);
 	MainView.HSplitTop(8.0f, nullptr, &MainView);
 	MainView.VSplitLeft(118.0f, &Sidebar, &Content);
 	Content.HSplitTop(10.0f, nullptr, &Content);
+	Content.Draw(ColorRGBA(0.10f, 0.13f, 0.16f, 0.82f), IGraphics::CORNER_ALL, 8.0f);
+	Content.Margin(12.0f, &Content);
 	for(int i = 0; i < 7; ++i)
 	{
 		Sidebar.HSplitTop(34.0f, &Tab, &Sidebar);
@@ -32,11 +36,16 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	};
 	auto Note = [&](const char *pText) {
 		Content.HSplitTop(48.0f, &Row, &Content);
-		Ui()->DoLabel(&Row, Localize(pText), 13.0f, TEXTALIGN_TL);
+		Row.Draw(ColorRGBA(0.15f, 0.20f, 0.22f, 0.85f), IGraphics::CORNER_ALL, 5.0f);
+		Row.Margin(8.0f, &Row);
+		Ui()->DoLabel(&Row, Localize(pText), 12.0f, TEXTALIGN_ML);
+		Content.HSplitTop(5.0f, nullptr, &Content);
 	};
 	auto Section = [&](const char *pText) {
-		Content.HSplitTop(30.0f, &Row, &Content);
+		Content.HSplitTop(32.0f, &Row, &Content);
 		Ui()->DoLabel(&Row, Localize(pText), 15.0f, TEXTALIGN_ML);
+		Row.HSplitBottom(1.0f, nullptr, &Divider);
+		Divider.Draw(ColorRGBA(0.10f, 0.75f, 0.80f, 0.65f), IGraphics::CORNER_NONE, 0.0f);
 	};
 	auto Bind = [&](int Index, const char *pLabel, const char *pCommand) {
 		RenderSettingsS1ndromBind(Content, Index, pLabel, pCommand);
@@ -54,7 +63,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			5, 180, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, "°");
 		Bind(0, "Hook Aim bind", "toggle cl_hook_aim");
 		Bind(1, "FOV display bind", "toggle cl_hook_aim_show_fov");
-		Note("The FOV is a visual overlay. Hook Aim still checks line of sight and only adjusts aim while hook is held.");
+		Note("FOV is drawn in the game world when enabled. Hook Aim only adjusts aim while hook is held and checks map collision.");
 		break;
 	case 1:
 		Section("Avoid Freeze");
@@ -64,19 +73,21 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Row.VSplitLeft(190.0f, &Label, &Control);
 		Ui()->DoLabel(&Label, Localize("Reaction window"), 13.0f, TEXTALIGN_ML);
 		Ui()->DoScrollbarOption(&g_Config.m_ClHzAvoidLookahead, &g_Config.m_ClHzAvoidLookahead, &Control, "",
-			1, 8, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
+			1, 12, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
 		Note("The predictor uses local DDNet physics. Teleports, impulses and server corrections can change the result.");
 		break;
 	case 2:
 		Section("TAS — test mode");
 		Check(&g_Config.m_ClHzTestMode, "Enable private test mode");
 		Bind(8, "Test mode bind", "toggle cl_hz_test_mode");
-		Note("Use only on your own or an authorized test server. This switch cannot verify server ownership.");
+		Note(g_Config.m_ClHzTestMode ? "TEST MODE ACTIVE: use only on a server where the administrator has authorized it." : "Test mode is off. TAS input playback requires explicit activation on an authorized test server.");
 		Section("TAS controls");
 		Bind(9, "Start recording", "hz_tas_record");
 		Bind(10, "Play recording", "hz_tas_play");
 		Bind(11, "Stop TAS", "hz_tas_stop");
-		Note("Recording holds up to 60 seconds of input in memory. Commands: hz_tas_record, hz_tas_play, hz_tas_stop.");
+		Bind(18, "Pause / resume", "hz_tas_pause");
+		Bind(19, "Single frame step", "hz_tas_step");
+		Note("Records up to 60 seconds in memory. Pause stops playback input; one step sends the next recorded frame.");
 		break;
 	case 3:
 		Section("Movement");
@@ -87,6 +98,11 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Section("Trajectory preview");
 		Check(&g_Config.m_ClHzTrajectory, "Show run and jump path");
 		Bind(6, "Movement path bind", "toggle cl_hz_trajectory");
+		Content.HSplitTop(30.0f, &Row, &Content);
+		Row.VSplitLeft(190.0f, &Label, &Control);
+		Ui()->DoLabel(&Label, Localize("Movement preview length"), 13.0f, TEXTALIGN_ML);
+		Ui()->DoScrollbarOption(&g_Config.m_ClHzTrajectoryTicks, &g_Config.m_ClHzTrajectoryTicks, &Control, "",
+			16, 150, &CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, Localize("ticks"));
 		Check(&g_Config.m_ClHzGrenadeTrajectory, "Show grenade path");
 		Bind(7, "Grenade path bind", "toggle cl_hz_grenade_trajectory");
 		Note("Null Movement, Balancebot and Auto Pseudofly are not implemented in this build.");

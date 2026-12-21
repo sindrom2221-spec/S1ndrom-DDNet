@@ -17,16 +17,15 @@ $Config = Read-Utf8 $ConfigPath
 $Anchor = "MACRO_CONFIG_INT(ClHookAim,"
 $NewSettings = @(
 	@{ Name = "ClHzTestMode"; Line = 'MACRO_CONFIG_INT(ClHzTestMode, cl_hz_test_mode, 0, 0, 1, CFGFLAG_CLIENT, "Enable TAS only in an authorized private test environment")' },
-	@{ Name = "ClHzAvoidLookahead"; Line = 'MACRO_CONFIG_INT(ClHzAvoidLookahead, cl_hz_avoid_lookahead, 3, 1, 8, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ticks of warning before Avoid Freeze changes horizontal input")' },
+	@{ Name = "ClHzAvoidLookahead"; Line = 'MACRO_CONFIG_INT(ClHzAvoidLookahead, cl_hz_avoid_lookahead, 4, 1, 12, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ticks of warning before Avoid Freeze changes horizontal input")' },
 	@{ Name = "ClHzTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzTrajectory, cl_hz_trajectory, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted local run and jump trajectory")' },
+	@{ Name = "ClHzTrajectoryTicks"; Line = 'MACRO_CONFIG_INT(ClHzTrajectoryTicks, cl_hz_trajectory_ticks, 75, 16, 150, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Number of predicted character movement ticks to draw")' },
 	@{ Name = "ClHzGrenadeTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzGrenadeTrajectory, cl_hz_grenade_trajectory, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted grenade trajectory")' }
 )
 foreach($Setting in $NewSettings) {
 	if($Config.Contains($Setting.Name)) {
-		if($Setting.Name -eq "ClHzTestMode") {
-			$TestModeLine = '(?m)^MACRO_CONFIG_INT\(ClHzTestMode,[^\r\n]*'
-			$Config = [regex]::Replace($Config, $TestModeLine, $Setting.Line, 1)
-		}
+		$SettingLine = '(?m)^MACRO_CONFIG_INT\(' + [regex]::Escape($Setting.Name) + ',[^\r\n]*'
+		$Config = [regex]::Replace($Config, $SettingLine, $Setting.Line, 1)
 	} else {
 		$Config = Replace-Once $Config $Anchor ($Setting.Line + $NL + $Anchor) "HZ setting $($Setting.Name)"
 	}
@@ -44,7 +43,20 @@ bool m_aS1ndromPixelWalkStepPending[NUM_DUMMIES]{};
 	std::vector<CNetObj_PlayerInput> m_vHzTasFrames;
 	bool m_HzTasRecording{};
 	bool m_HzTasPlayback{};
+	bool m_HzTasPaused{};
+	bool m_HzTasStepRequested{};
+	bool m_HzTasReleaseFireNextTick{};
+	bool m_HzTasStartPending{};
+	bool m_HzTasOutputValid{};
 	int m_HzTasNextFrame{};
+	int m_HzTasOutputTick{-1};
+	CNetObj_PlayerInput m_HzTasCurrentInput{};
+	int m_HzTasPlaybackFireCounter{};
+	int m_HzTasPlaybackFireParity{};
+	int m_HzTasPlaybackNextWeapon{};
+	int m_HzTasPlaybackPrevWeapon{};
+	int m_HzTasLastRecordedNextWeapon{};
+	int m_HzTasLastRecordedPrevWeapon{};
 	int m_HzTasLastRecordTick{-1};
 	int m_HzTasLastPlaybackTick{-1};
 '@
@@ -54,6 +66,8 @@ bool m_aS1ndromPixelWalkStepPending[NUM_DUMMIES]{};
 static void ConTpDummyToCursor(IConsole::IResult *pResult, void *pUserData);
 	static void ConHzTasRecord(IConsole::IResult *pResult, void *pUserData);
 	static void ConHzTasPlay(IConsole::IResult *pResult, void *pUserData);
+	static void ConHzTasPause(IConsole::IResult *pResult, void *pUserData);
+	static void ConHzTasStep(IConsole::IResult *pResult, void *pUserData);
 	static void ConHzTasStop(IConsole::IResult *pResult, void *pUserData);
 '@
 	$Header = Replace-Once $Header $CallbackAnchor $CallbackDecls "TAS callback declarations"
@@ -80,6 +94,13 @@ if($Controls.Contains($AvoidOld)) {
 } elseif(-not $Controls.Contains($AvoidNew)) {
 	throw "Could not find the Avoid Freeze reaction window."
 }
+$AvoidPredictionOld = "constexpr int PredictionTicks = 8; // 160 ms at DDNet's 50 tick/s"
+$AvoidPredictionNew = "constexpr int PredictionTicks = 12; // configurable response window, 240 ms at 50 tick/s"
+if($Controls.Contains($AvoidPredictionOld)) {
+	$Controls = Replace-Once $Controls $AvoidPredictionOld $AvoidPredictionNew "extended Avoid prediction horizon"
+} elseif(-not $Controls.Contains($AvoidPredictionNew)) {
+	throw "Could not find the Avoid Freeze simulation horizon."
+}
 
 # Make HZ TAS commands explicit, bounded to one minute, and disabled unless the user enables private test mode.
 if(-not $Controls.Contains('"hz_tas_record"')) {
@@ -87,6 +108,8 @@ if(-not $Controls.Contains('"hz_tas_record"')) {
 	$TasRegistration = @'
 Console()->Register("hz_tas_record", "", CFGFLAG_CLIENT, ConHzTasRecord, this, "Record up to 60 seconds of inputs in private test mode");
 	Console()->Register("hz_tas_play", "", CFGFLAG_CLIENT, ConHzTasPlay, this, "Replay the current input recording in private test mode");
+	Console()->Register("hz_tas_pause", "", CFGFLAG_CLIENT, ConHzTasPause, this, "Pause or resume HZ TAS recording or playback");
+	Console()->Register("hz_tas_step", "", CFGFLAG_CLIENT, ConHzTasStep, this, "Send one recorded frame while HZ TAS playback is paused");
 	Console()->Register("hz_tas_stop", "", CFGFLAG_CLIENT, ConHzTasStop, this, "Stop TAS recording or playback");
 '@
 	$Controls = Replace-Once $Controls $ConsoleAnchor ($TasRegistration + $NL + [char]9 + $ConsoleAnchor) "TAS command registration"
@@ -102,6 +125,13 @@ void CControls::ConHzTasRecord(IConsole::IResult *pResult, void *pUserData)
 	}
 	pSelf->m_vHzTasFrames.clear();
 	pSelf->m_HzTasPlayback = false;
+	pSelf->m_HzTasPaused = false;
+	pSelf->m_HzTasStepRequested = false;
+	pSelf->m_HzTasOutputValid = false;
+	pSelf->m_HzTasReleaseFireNextTick = false;
+	pSelf->m_HzTasStartPending = false;
+	pSelf->m_HzTasNextFrame = 0;
+	pSelf->m_vHzTasFrames.reserve((size_t)std::max(1, pSelf->Client()->GameTickSpeed()) * 60);
 	pSelf->m_HzTasRecording = true;
 	pSelf->m_HzTasLastRecordTick = -1;
 	pSelf->GameClient()->Echo(Localize("HZ TAS recording started (maximum 60 seconds)"));
@@ -120,17 +150,72 @@ void CControls::ConHzTasPlay(IConsole::IResult *pResult, void *pUserData)
 	}
 	pSelf->m_HzTasRecording = false;
 	pSelf->m_HzTasPlayback = true;
+	pSelf->m_HzTasPaused = false;
+	pSelf->m_HzTasStepRequested = false;
+	pSelf->m_HzTasOutputValid = false;
+	pSelf->m_HzTasReleaseFireNextTick = false;
+	pSelf->m_HzTasStartPending = false;
 	pSelf->m_HzTasNextFrame = 0;
+	pSelf->m_HzTasOutputTick = -1;
+	const int Dummy = g_Config.m_ClDummy;
+	pSelf->m_HzTasPlaybackFireCounter = pSelf->m_aLastData[Dummy].m_Fire;
+	pSelf->m_HzTasStartPending = (pSelf->m_HzTasPlaybackFireCounter & 1) != 0;
+	if(pSelf->m_HzTasStartPending)
+		++pSelf->m_HzTasPlaybackFireCounter;
+	pSelf->m_HzTasPlaybackFireCounter &= INPUT_STATE_MASK;
+	pSelf->m_HzTasPlaybackFireParity = 0;
+	pSelf->m_HzTasPlaybackNextWeapon = pSelf->m_aLastData[Dummy].m_NextWeapon;
+	pSelf->m_HzTasPlaybackPrevWeapon = pSelf->m_aLastData[Dummy].m_PrevWeapon;
+	pSelf->m_HzTasLastRecordedNextWeapon = pSelf->m_vHzTasFrames.front().m_NextWeapon;
+	pSelf->m_HzTasLastRecordedPrevWeapon = pSelf->m_vHzTasFrames.front().m_PrevWeapon;
 	pSelf->m_HzTasLastPlaybackTick = -1;
 	pSelf->GameClient()->Echo(Localize("HZ TAS playback started"));
+}
+
+void CControls::ConHzTasPause(IConsole::IResult *pResult, void *pUserData)
+{
+	(void)pResult;
+	CControls *pSelf = (CControls *)pUserData;
+	if(!pSelf->m_HzTasRecording && !pSelf->m_HzTasPlayback)
+	{
+		pSelf->GameClient()->Echo(Localize("Start TAS recording or playback first"));
+		return;
+	}
+	pSelf->m_HzTasPaused = !pSelf->m_HzTasPaused;
+	pSelf->m_HzTasStepRequested = false;
+	pSelf->GameClient()->Echo(pSelf->m_HzTasPaused ? Localize("HZ TAS paused") : Localize("HZ TAS resumed"));
+}
+
+void CControls::ConHzTasStep(IConsole::IResult *pResult, void *pUserData)
+{
+	(void)pResult;
+	CControls *pSelf = (CControls *)pUserData;
+	if(!pSelf->m_HzTasPlayback || !pSelf->m_HzTasPaused)
+	{
+		pSelf->GameClient()->Echo(Localize("Pause HZ TAS playback before stepping one frame"));
+		return;
+	}
+	pSelf->m_HzTasStepRequested = true;
 }
 
 void CControls::ConHzTasStop(IConsole::IResult *pResult, void *pUserData)
 {
 	(void)pResult;
 	CControls *pSelf = (CControls *)pUserData;
+	const bool WasPlayback = pSelf->m_HzTasPlayback;
 	pSelf->m_HzTasRecording = false;
 	pSelf->m_HzTasPlayback = false;
+	pSelf->m_HzTasPaused = false;
+	pSelf->m_HzTasStepRequested = false;
+	pSelf->m_HzTasOutputValid = false;
+	pSelf->m_HzTasReleaseFireNextTick = false;
+	pSelf->m_HzTasStartPending = false;
+	const int Dummy = g_Config.m_ClDummy;
+	if(WasPlayback && (pSelf->m_aLastData[Dummy].m_Fire & 1))
+	{
+		pSelf->m_aInputData[Dummy].m_Fire = (pSelf->m_aLastData[Dummy].m_Fire + 1) & INPUT_STATE_MASK;
+		pSelf->m_HzTasPlaybackFireParity = 0;
+	}
 	pSelf->GameClient()->Echo(Localize("HZ TAS stopped"));
 }
 
@@ -148,7 +233,13 @@ if(-not $ResetBody.Value.Contains("g_Config.m_ClHzTestMode = 0;")) {
 	$ResetLines = @'
 	m_HzTasRecording = false;
 	m_HzTasPlayback = false;
+	m_HzTasPaused = false;
+	m_HzTasStepRequested = false;
+	m_HzTasReleaseFireNextTick = false;
+	m_HzTasStartPending = false;
+	m_HzTasOutputValid = false;
 	m_HzTasNextFrame = 0;
+	m_HzTasOutputTick = -1;
 	g_Config.m_ClHzTestMode = 0;
 '@
 	$Controls = [regex]::Replace($Controls, $OnResetPattern, { param($m) $m.Groups[1].Value + $NL + $ResetLines + $m.Groups[2].Value }, 1)
@@ -162,49 +253,122 @@ $AssistOld = @'
 		ApplyS1ndromMovementAssist(g_Config.m_ClDummy);
 '@
 $AssistNew = @'
-		// TAS playback is visible and test-mode gated. It replaces only this client's input fields.
-		const int HzTasTick = Client()->GameTick(g_Config.m_ClDummy);
+		// TAS output is cached per game tick so repeated SnapInput calls cannot leak manual input.
+		const int Dummy = g_Config.m_ClDummy;
+		const int HzTasTick = Client()->GameTick(Dummy);
+		CNetObj_PlayerInput &HzTasInput = m_aInputData[Dummy];
 		if(!g_Config.m_ClHzTestMode)
 		{
+			if(m_HzTasPlayback && m_HzTasPlaybackFireParity != 0)
+				m_HzTasReleaseFireNextTick = true;
 			m_HzTasRecording = false;
 			m_HzTasPlayback = false;
+			m_HzTasPaused = false;
+			m_HzTasStepRequested = false;
+			m_HzTasStartPending = false;
+			m_HzTasOutputValid = false;
 		}
-		if(m_HzTasPlayback && g_Config.m_ClHzTestMode)
+
+		if(m_HzTasPlayback && g_Config.m_ClHzTestMode && HzTasTick != m_HzTasLastPlaybackTick)
 		{
-			if(HzTasTick != m_HzTasLastPlaybackTick)
+			m_HzTasLastPlaybackTick = HzTasTick;
+			m_HzTasOutputTick = HzTasTick;
+			if(m_HzTasStartPending)
 			{
-				m_HzTasLastPlaybackTick = HzTasTick;
-				if(m_HzTasNextFrame < (int)m_vHzTasFrames.size())
-				{
-					const CNetObj_PlayerInput &Frame = m_vHzTasFrames[m_HzTasNextFrame++];
-					m_aInputData[g_Config.m_ClDummy].m_Direction = Frame.m_Direction;
-					m_aInputData[g_Config.m_ClDummy].m_Jump = Frame.m_Jump;
-					m_aInputData[g_Config.m_ClDummy].m_Hook = Frame.m_Hook;
-					m_aInputData[g_Config.m_ClDummy].m_Fire = Frame.m_Fire;
-					m_aInputData[g_Config.m_ClDummy].m_WantedWeapon = Frame.m_WantedWeapon;
-					m_aInputData[g_Config.m_ClDummy].m_NextWeapon = Frame.m_NextWeapon;
-					m_aInputData[g_Config.m_ClDummy].m_PrevWeapon = Frame.m_PrevWeapon;
-					m_aInputData[g_Config.m_ClDummy].m_TargetX = Frame.m_TargetX;
-					m_aInputData[g_Config.m_ClDummy].m_TargetY = Frame.m_TargetY;
-				}
-				else
-					m_HzTasPlayback = false;
+				m_HzTasCurrentInput = HzTasInput;
+				m_HzTasCurrentInput.m_Direction = 0;
+				m_HzTasCurrentInput.m_Jump = 0;
+				m_HzTasCurrentInput.m_Hook = 0;
+				m_HzTasCurrentInput.m_Fire = m_HzTasPlaybackFireCounter & INPUT_STATE_MASK;
+				m_HzTasCurrentInput.m_WantedWeapon = 0;
+				m_HzTasCurrentInput.m_NextWeapon = m_HzTasPlaybackNextWeapon;
+				m_HzTasCurrentInput.m_PrevWeapon = m_HzTasPlaybackPrevWeapon;
+				m_HzTasStartPending = false;
+				m_HzTasOutputValid = true;
 			}
+			else if(m_HzTasPaused && !m_HzTasStepRequested)
+			{
+				m_HzTasCurrentInput = HzTasInput;
+				m_HzTasCurrentInput.m_Direction = 0;
+				m_HzTasCurrentInput.m_Jump = 0;
+				m_HzTasCurrentInput.m_Hook = 0;
+				if(m_HzTasPlaybackFireParity != 0)
+				{
+					++m_HzTasPlaybackFireCounter;
+					m_HzTasPlaybackFireParity = 0;
+				}
+				m_HzTasCurrentInput.m_Fire = m_HzTasPlaybackFireCounter & INPUT_STATE_MASK;
+				m_HzTasCurrentInput.m_WantedWeapon = 0;
+				m_HzTasCurrentInput.m_NextWeapon = m_HzTasPlaybackNextWeapon;
+				m_HzTasCurrentInput.m_PrevWeapon = m_HzTasPlaybackPrevWeapon;
+				m_HzTasOutputValid = true;
+			}
+			else if(m_HzTasNextFrame < (int)m_vHzTasFrames.size())
+			{
+				const CNetObj_PlayerInput &Frame = m_vHzTasFrames[m_HzTasNextFrame++];
+				m_HzTasCurrentInput = Frame;
+				const int FireParity = Frame.m_Fire & 1;
+				if(FireParity != m_HzTasPlaybackFireParity)
+				{
+					++m_HzTasPlaybackFireCounter;
+					m_HzTasPlaybackFireParity = FireParity;
+				}
+				m_HzTasCurrentInput.m_Fire = m_HzTasPlaybackFireCounter & INPUT_STATE_MASK;
+				m_HzTasPlaybackNextWeapon += Frame.m_NextWeapon - m_HzTasLastRecordedNextWeapon;
+				m_HzTasPlaybackPrevWeapon += Frame.m_PrevWeapon - m_HzTasLastRecordedPrevWeapon;
+				m_HzTasLastRecordedNextWeapon = Frame.m_NextWeapon;
+				m_HzTasLastRecordedPrevWeapon = Frame.m_PrevWeapon;
+				m_HzTasCurrentInput.m_NextWeapon = m_HzTasPlaybackNextWeapon;
+				m_HzTasCurrentInput.m_PrevWeapon = m_HzTasPlaybackPrevWeapon;
+				m_HzTasOutputValid = true;
+				if(m_HzTasPaused)
+					m_HzTasStepRequested = false;
+			}
+			else
+			{
+				m_HzTasPlayback = false;
+				m_HzTasPaused = false;
+				m_HzTasOutputValid = false;
+				m_HzTasReleaseFireNextTick = m_HzTasPlaybackFireParity != 0;
+				GameClient()->Echo(Localize("HZ TAS playback completed"));
+			}
+		}
+
+		if(m_HzTasOutputValid && m_HzTasOutputTick == HzTasTick)
+		{
+			HzTasInput.m_Direction = m_HzTasCurrentInput.m_Direction;
+			HzTasInput.m_Jump = m_HzTasCurrentInput.m_Jump;
+			HzTasInput.m_Hook = m_HzTasCurrentInput.m_Hook;
+			HzTasInput.m_Fire = m_HzTasCurrentInput.m_Fire;
+			HzTasInput.m_WantedWeapon = m_HzTasCurrentInput.m_WantedWeapon;
+			HzTasInput.m_NextWeapon = m_HzTasCurrentInput.m_NextWeapon;
+			HzTasInput.m_PrevWeapon = m_HzTasCurrentInput.m_PrevWeapon;
+			HzTasInput.m_TargetX = m_HzTasCurrentInput.m_TargetX;
+			HzTasInput.m_TargetY = m_HzTasCurrentInput.m_TargetY;
 		}
 		else
 		{
 			// Existing manual controls and assists stay active outside TAS playback.
-			ApplyS1ndromAimingAndAled(g_Config.m_ClDummy);
-			ApplyS1ndromMovementAssist(g_Config.m_ClDummy);
-		}
-		if(m_HzTasRecording && g_Config.m_ClHzTestMode && HzTasTick != m_HzTasLastRecordTick)
-		{
-			m_HzTasLastRecordTick = HzTasTick;
-			m_vHzTasFrames.push_back(m_aInputData[g_Config.m_ClDummy]);
-			if(m_vHzTasFrames.size() >= 3000)
+			ApplyS1ndromAimingAndAled(Dummy);
+			ApplyS1ndromMovementAssist(Dummy);
+			if(m_HzTasReleaseFireNextTick)
 			{
-				m_HzTasRecording = false;
-				GameClient()->Echo(Localize("HZ TAS recording reached the 60 second limit"));
+				if(m_aLastData[Dummy].m_Fire & 1)
+					HzTasInput.m_Fire = (m_aLastData[Dummy].m_Fire + 1) & INPUT_STATE_MASK;
+				m_HzTasPlaybackFireCounter = HzTasInput.m_Fire;
+				m_HzTasPlaybackFireParity = 0;
+				m_HzTasReleaseFireNextTick = false;
+			}
+			if(m_HzTasRecording && g_Config.m_ClHzTestMode && !m_HzTasPaused && HzTasTick != m_HzTasLastRecordTick)
+			{
+				m_HzTasLastRecordTick = HzTasTick;
+				m_vHzTasFrames.push_back(HzTasInput);
+				const size_t MaxFrames = (size_t)std::max(1, Client()->GameTickSpeed()) * 60;
+				if(m_vHzTasFrames.size() >= MaxFrames)
+				{
+					m_HzTasRecording = false;
+					GameClient()->Echo(Localize("HZ TAS recording reached the 60 second limit"));
+				}
 			}
 		}
 '@
@@ -233,34 +397,56 @@ void CControls::RenderS1ndromTrajectory()
 	const vec2 Origin = GameClient()->m_PredictedChar.m_Pos;
 	if(g_Config.m_ClHzTrajectory && LocalId >= 0 && LocalId < MAX_CLIENTS)
 	{
-		CCharacterCore SimulatedCore = GameClient()->m_PredictedChar;
-		CWorldCore SimulatedWorld = GameClient()->m_PredictedWorld.m_Core;
-		CTeamsCore SimulatedTeams = GameClient()->m_PredictedWorld.m_Teams;
-		SimulatedWorld.m_apCharacters[LocalId] = &SimulatedCore;
-		SimulatedWorld.m_pPrng = nullptr;
-		SimulatedCore.SetCoreWorld(&SimulatedWorld, Collision(), &SimulatedTeams);
-		SimulatedCore.SetAntiPingInterfereCallback([](int, bool) {});
-		CNetObj_PlayerInput SimInput = m_aInputData[Dummy];
-		SimInput.m_Fire = 0;
-		SimInput.m_WantedWeapon = 0;
-		SimInput.m_NextWeapon = 0;
-		SimInput.m_PrevWeapon = 0;
-		SimulatedCore.m_Input = SimInput;
 		static std::vector<IGraphics::CLineItem> vLines;
-		vLines.clear();
-		vLines.reserve(32);
-		for(int Tick = 0; Tick < 32; ++Tick)
+		const int TrajectoryTicks = std::clamp(g_Config.m_ClHzTrajectoryTicks, 16, 150);
+		const int CurrentTick = Client()->GameTick(Dummy);
+		const CNetObj_PlayerInput &CurrentInput = m_aInputData[Dummy];
+		static int s_LastTrajectoryTick = -1;
+		static int s_LastTrajectoryDummy = -1;
+		static int s_LastTrajectoryLength = -1;
+		static CNetObj_PlayerInput s_LastTrajectoryInput{};
+		static vec2 s_LastTrajectoryOrigin;
+		const bool InputChanged = CurrentInput.m_Direction != s_LastTrajectoryInput.m_Direction ||
+			CurrentInput.m_Jump != s_LastTrajectoryInput.m_Jump || CurrentInput.m_Hook != s_LastTrajectoryInput.m_Hook ||
+			CurrentInput.m_TargetX != s_LastTrajectoryInput.m_TargetX || CurrentInput.m_TargetY != s_LastTrajectoryInput.m_TargetY;
+		const bool RebuildTrajectory = CurrentTick != s_LastTrajectoryTick || Dummy != s_LastTrajectoryDummy ||
+			TrajectoryTicks != s_LastTrajectoryLength || InputChanged || distance(Origin, s_LastTrajectoryOrigin) > 0.01f;
+		if(RebuildTrajectory)
 		{
-			const vec2 Previous = SimulatedCore.m_Pos;
-			SimulatedCore.Tick(true, false);
-			SimulatedCore.Move();
-			if(distance(Previous, SimulatedCore.m_Pos) > 0.05f)
+			CCharacterCore SimulatedCore = GameClient()->m_PredictedChar;
+			CWorldCore SimulatedWorld = GameClient()->m_PredictedWorld.m_Core;
+			CTeamsCore SimulatedTeams = GameClient()->m_PredictedWorld.m_Teams;
+			SimulatedWorld.m_apCharacters[LocalId] = &SimulatedCore;
+			SimulatedWorld.m_pPrng = nullptr;
+			SimulatedCore.SetCoreWorld(&SimulatedWorld, Collision(), &SimulatedTeams);
+			SimulatedCore.SetAntiPingInterfereCallback([](int, bool) {});
+			CNetObj_PlayerInput SimInput = CurrentInput;
+			SimInput.m_Fire = 0;
+			SimInput.m_WantedWeapon = 0;
+			SimInput.m_NextWeapon = 0;
+			SimInput.m_PrevWeapon = 0;
+			SimulatedCore.m_Input = SimInput;
+			vLines.clear();
+			vLines.reserve(TrajectoryTicks);
+			for(int Tick = 0; Tick < TrajectoryTicks; ++Tick)
+			{
+				const vec2 Previous = SimulatedCore.m_Pos;
+				SimulatedCore.Tick(true, false);
+				SimulatedCore.Move();
 				vLines.emplace_back(Previous, SimulatedCore.m_Pos);
+			}
+			s_LastTrajectoryTick = CurrentTick;
+			s_LastTrajectoryDummy = Dummy;
+			s_LastTrajectoryLength = TrajectoryTicks;
+			s_LastTrajectoryInput = CurrentInput;
+			s_LastTrajectoryOrigin = Origin;
 		}
 		if(!vLines.empty())
 		{
 			Graphics()->LinesBegin();
-			Graphics()->SetColor(ColorRGBA(0.12f, 0.95f, 0.78f, 0.82f));
+			Graphics()->SetColor(ColorRGBA(0.0f, 0.04f, 0.05f, 0.95f));
+			Graphics()->LinesDraw(vLines.data(), vLines.size());
+			Graphics()->SetColor(ColorRGBA(0.12f, 0.95f, 0.78f, 0.95f));
 			Graphics()->LinesDraw(vLines.data(), vLines.size());
 			Graphics()->LinesEnd();
 		}
@@ -277,9 +463,11 @@ void CControls::RenderS1ndromTrajectory()
 			vec2 Previous = Start;
 			static std::vector<IGraphics::CLineItem> vLines;
 			vLines.clear();
-			vLines.reserve(75);
+			static std::vector<IGraphics::CLineItem> vImpactMarker;
+			vImpactMarker.clear();
+			vLines.reserve(150);
 			const float TickSpeed = (float)Client()->GameTickSpeed();
-			for(int Tick = 1; Tick <= 75; ++Tick)
+			for(int Tick = 1; Tick <= 150; ++Tick)
 			{
 				const float Time = Tick / TickSpeed;
 				const vec2 Position = CalcPos(Start, Direction, pTuning->m_GrenadeCurvature, pTuning->m_GrenadeSpeed, Time);
@@ -288,6 +476,9 @@ void CControls::RenderS1ndromTrajectory()
 				if(Collision()->IntersectLine(Previous, Position, &CollisionPos, &BeforeCollisionPos) != 0)
 				{
 					vLines.emplace_back(Previous, CollisionPos);
+					constexpr float MarkerSize = 4.0f;
+					vImpactMarker.emplace_back(CollisionPos + vec2(-MarkerSize, -MarkerSize), CollisionPos + vec2(MarkerSize, MarkerSize));
+					vImpactMarker.emplace_back(CollisionPos + vec2(-MarkerSize, MarkerSize), CollisionPos + vec2(MarkerSize, -MarkerSize));
 					break;
 				}
 				vLines.emplace_back(Previous, Position);
@@ -296,8 +487,15 @@ void CControls::RenderS1ndromTrajectory()
 			if(!vLines.empty())
 			{
 				Graphics()->LinesBegin();
+				Graphics()->SetColor(ColorRGBA(0.08f, 0.035f, 0.0f, 0.95f));
+				Graphics()->LinesDraw(vLines.data(), vLines.size());
 				Graphics()->SetColor(ColorRGBA(1.0f, 0.72f, 0.20f, 0.9f));
 				Graphics()->LinesDraw(vLines.data(), vLines.size());
+				if(!vImpactMarker.empty())
+				{
+					Graphics()->SetColor(ColorRGBA(1.0f, 0.95f, 0.72f, 1.0f));
+					Graphics()->LinesDraw(vImpactMarker.data(), vImpactMarker.size());
+				}
 				Graphics()->LinesEnd();
 			}
 		}
@@ -318,48 +516,11 @@ if(-not $Players.Contains("m_Controls.RenderS1ndromTrajectory();")) {
 	Write-Utf8 $PlayersPath $Players
 }
 
-# Support older generated S1ndrom menus and the expanded bind helper in this overlay branch.
+# The shared HZ/S1ndrom key reader must cover every toggle and TAS command.
 $SettingsPath = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
 $Settings = Read-Utf8 $SettingsPath
-if($Settings.Contains("static CButtonContainer s_aBindReaders[6];")) {
-	$Settings = Replace-Once $Settings "static CButtonContainer s_aBindReaders[6];" "static CButtonContainer s_aBindReaders[18];" "bind reader capacity"
-	$Settings = Replace-Once $Settings "static CButtonContainer s_aBindClear[6];" "static CButtonContainer s_aBindClear[18];" "bind clear capacity"
-	$Settings = Replace-Once $Settings @'
-	static CBindSlot s_aBinds[6] = {
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT};
-'@ @'
-	static CBindSlot s_aBinds[18] = {
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT};
-'@ "bind slot capacity"
-	$Settings = Replace-Once $Settings "const char *apCommands[6] = {" "const char *apCommands[18] = {" "bind command capacity"
-	$Settings = Replace-Once $Settings @'
-			"toggle cl_auto_aled",
-			"+toggle cl_dummy_hammer 1 0"};
-		for(int i = 0; i < 6; ++i)
-'@ @'
-			"toggle cl_auto_aled",
-			"+toggle cl_dummy_hammer 1 0",
-			"toggle cl_hz_trajectory",
-			"toggle cl_hz_grenade_trajectory",
-			"toggle cl_hz_test_mode",
-			"hz_tas_record",
-			"hz_tas_play",
-			"hz_tas_stop",
-			"toggle cl_s1ndrom_visual_outline",
-			"toggle cl_s1ndrom_visual_halo",
-			"toggle cl_s1ndrom_visual_tracers",
-			"toggle cl_s1ndrom_visual_freeze_tiles",
-			"toggle cl_s1ndrom_visual_deep_freeze_tiles",
-			"toggle cl_s1ndrom_visual_teleport_tiles"};
-		for(int i = 0; i < 18; ++i)
-'@ "HZ bind command list"
-	$Settings = Replace-Once $Settings "if(Index < 0 || Index >= 6)" "if(Index < 0 || Index >= 18)" "bind index limit"
-	Write-Utf8 $SettingsPath $Settings
-} elseif(-not $Settings.Contains('const char *apCommands[18]')) {
-	throw "Expected the HZ bind helper to support 18 commands."
+if(-not $Settings.Contains("static CButtonContainer s_aBindReaders[20];") -or -not $Settings.Contains("if(Index < 0 || Index >= 20)")) {
+	throw "Expected the live-synchronized HZ bind helper to support 20 commands."
 }
 
 # Apply the prepared HZ page after updating its shared key reader.

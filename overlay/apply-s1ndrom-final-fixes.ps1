@@ -197,55 +197,34 @@ $ui = @'
 
 void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char *pLabel, const char *pCommand)
 {
-	static CButtonContainer s_aBindReaders[18];
-	static CButtonContainer s_aBindClear[18];
-	static CBindSlot s_aBinds[18] = {
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT};
-	static bool s_BindsInitialized = false;
-	if(!s_BindsInitialized)
-	{
-		const char *apCommands[18] = {
-			"toggle cl_hook_aim",
-			"toggle cl_hook_aim_show_fov",
-			"toggle cl_pixel_walk",
-			"toggle cl_avoid_freeze",
-			"toggle cl_auto_aled",
-			"+toggle cl_dummy_hammer 1 0",
-			"toggle cl_hz_trajectory",
-			"toggle cl_hz_grenade_trajectory",
-			"toggle cl_hz_test_mode",
-			"hz_tas_record",
-			"hz_tas_play",
-			"hz_tas_stop",
-			"toggle cl_s1ndrom_visual_outline",
-			"toggle cl_s1ndrom_visual_halo",
-			"toggle cl_s1ndrom_visual_tracers",
-			"toggle cl_s1ndrom_visual_freeze_tiles",
-			"toggle cl_s1ndrom_visual_deep_freeze_tiles",
-			"toggle cl_s1ndrom_visual_teleport_tiles"};
-		for(int i = 0; i < 18; ++i)
+	static CButtonContainer s_aBindReaders[20];
+	static CButtonContainer s_aBindClear[20];
+	static CBindSlot s_aBinds[20] = {
+		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
+		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
+		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
+		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT};
+	if(Index < 0 || Index >= 20)
+		return;
+
+	auto FindCommandBind = [&](const char *pCommandToFind) {
+		for(int Modifier = 0; Modifier < KeyModifier::COMBINATION_COUNT; ++Modifier)
 		{
-			bool Found = false;
-			for(int Modifier = 0; Modifier < KeyModifier::COMBINATION_COUNT && !Found; ++Modifier)
+			for(int Key = KEY_FIRST; Key < KEY_LAST; ++Key)
 			{
-				for(int Key = KEY_FIRST; Key < KEY_LAST; ++Key)
-				{
-					const char *pBoundCommand = GameClient()->m_Binds.Get(Key, Modifier);
-					if(pBoundCommand && str_comp(pBoundCommand, apCommands[i]) == 0)
-					{
-						s_aBinds[i] = CBindSlot(Key, Modifier);
-						Found = true;
-						break;
-					}
-				}
+				const char *pBoundCommand = GameClient()->m_Binds.Get(Key, Modifier);
+				if(pBoundCommand && str_comp(pBoundCommand, pCommandToFind) == 0)
+					return CBindSlot(Key, Modifier);
 			}
 		}
-		s_BindsInitialized = true;
-	}
-	if(Index < 0 || Index >= 18)
-		return;
+		return EMPTY_BIND_SLOT;
+	};
+
+	// Re-read live binds so config reloads and console changes are reflected in the UI.
+	// Do not disturb the slot while the key reader is waiting for input.
+	if(!GameClient()->m_KeyBinder.IsActive())
+		s_aBinds[Index] = FindCommandBind(pCommand);
+
 	CUIRect Row, Label, Control;
 	MainView.HSplitTop(29.0f, &Row, &MainView);
 	Row.VSplitLeft(190.0f, &Label, &Control);
@@ -255,14 +234,25 @@ void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char 
 		&s_aBindReaders[Index], &s_aBindClear[Index], &Control, s_aBinds[Index], false);
 	if(!Result.m_Aborted && Result.m_Bind != s_aBinds[Index])
 	{
-		if(s_aBinds[Index].m_Key != KEY_UNKNOWN)
-			GameClient()->m_Binds.Bind(s_aBinds[Index].m_Key, "", false, s_aBinds[Index].m_ModifierMask);
+		// Remove stale duplicate slots for this command only. If the previous slot
+		// was reassigned elsewhere, leave that unrelated user bind intact.
+		for(int Modifier = 0; Modifier < KeyModifier::COMBINATION_COUNT; ++Modifier)
+		{
+			for(int Key = KEY_FIRST; Key < KEY_LAST; ++Key)
+			{
+				const char *pBoundCommand = GameClient()->m_Binds.Get(Key, Modifier);
+				if(pBoundCommand && str_comp(pBoundCommand, pCommand) == 0)
+					GameClient()->m_Binds.Bind(Key, "", false, Modifier);
+			}
+		}
 		if(Result.m_Bind.m_Key != KEY_UNKNOWN)
 			GameClient()->m_Binds.Bind(Result.m_Bind.m_Key, pCommand, false, Result.m_Bind.m_ModifierMask);
 		s_aBinds[Index] = Result.m_Bind;
 	}
 	if(Index == 5)
 		Ui()->DoToolTip(&s_aBindReaders[5], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
+	else
+		Ui()->DoToolTip(&s_aBindReaders[Index], &MainView, Localize("A key can run one command at a time; assigning this key replaces its previous command."));
 }
 
 void CMenus::RenderSettingsS1ndrom(CUIRect MainView)
