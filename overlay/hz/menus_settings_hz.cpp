@@ -13,9 +13,14 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 {
 	static int s_SelectedTab = 0;
 	static CButtonContainer s_aTabs[7];
-	static const char *apTabs[] = {"Прицел", "Избегание", "TAS", "Движение", "Визуализация", "Траектории", "Дамми"};
+	static const char *apTabs[] = {"Прицел", "Фриз", "TAS", "Движение", "Эффекты", "Траектории", "Дамми"};
 	static const char *apTabNumbers[] = {"01", "02", "03", "04", "05", "06", "07"};
 	static const char *apTabHints[] = {"Крюк и сектор FOV", "Прогноз фриза", "Запись и повтор", "Управление движением", "Эффекты игроков", "Прыжки и оружие", "Настройки дамми"};
+	static const ColorRGBA s_aGarlandLights[] = {
+		ColorRGBA(0.88f, 0.28f, 0.30f, 0.92f),
+		ColorRGBA(0.96f, 0.72f, 0.34f, 0.92f),
+		ColorRGBA(0.95f, 0.90f, 0.72f, 0.92f),
+		ColorRGBA(0.30f, 0.70f, 0.48f, 0.92f)};
 	static const ColorRGBA s_aTabAccent[] = {
 		ColorRGBA(0.92f, 0.22f, 0.27f, 1.0f),
 		ColorRGBA(0.18f, 0.72f, 0.48f, 1.0f),
@@ -25,58 +30,71 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		ColorRGBA(0.30f, 0.68f, 0.95f, 1.0f),
 		ColorRGBA(0.98f, 0.70f, 0.24f, 1.0f)};
 	const ColorRGBA Accent = s_aTabAccent[s_SelectedTab];
-	CUIRect Row, Header, HeaderBrand, HeaderText, HeaderTitle, HeaderHint, HeaderStatus;
+	CUIRect Row, Header, HeaderBrand, HeaderText, HeaderTitle, HeaderHint, HeaderStatus, HeaderLeft, GarlandSlots, HeaderRight, GarlandWireBase, Wire, BulbSlot, Bulb, BulbTop;
 	CUIRect Sidebar, NavHeader, Content, PanelHeader, PanelAccent, PanelText, PanelTitle, PanelHint, PanelStatus;
-	CUIRect Tab, Rail, NumberBadge, TabText, TabTitle, TabHint, Label, Control, Divider;
+	CUIRect Tab, Rail, NumberBadge, TabText, Label, Control, Divider;
 	MainView.HSplitTop(52.0f, &Header, &MainView);
-	Header.Draw(ColorRGBA(0.055f, 0.095f, 0.085f, 0.98f), IGraphics::CORNER_ALL, 8.0f);
+	Header.Draw(ColorRGBA(0.045f, 0.080f, 0.068f, 0.98f), IGraphics::CORNER_ALL, 8.0f);
+	Header.HSplitTop(6.0f, &BulbTop, nullptr);
+	BulbTop.HSplitBottom(1.0f, &GarlandWireBase, &Wire);
+	GarlandWireBase.Margin(18.0f, &Wire);
+	Wire.Draw(ColorRGBA(0.22f, 0.48f, 0.34f, 0.85f), IGraphics::CORNER_ALL, 0.5f);
+	Header.VSplitLeft(18.0f, &HeaderLeft, &GarlandSlots);
+	GarlandSlots.VSplitRight(18.0f, &GarlandSlots, &HeaderRight);
+	for(int i = 0; i < 14; ++i)
+	{
+		GarlandSlots.VSplitLeft(GarlandSlots.w / (14 - i), &BulbSlot, &GarlandSlots);
+		BulbSlot.VSplitLeft((BulbSlot.w - 5.0f) * 0.5f, nullptr, &Bulb);
+		Bulb.VSplitLeft(5.0f, &Bulb, nullptr);
+		Bulb.HSplitTop(3.0f, nullptr, &BulbTop);
+		BulbTop.HSplitTop(5.0f, &Bulb, nullptr);
+		Bulb.Draw(s_aGarlandLights[i % 4], IGraphics::CORNER_ALL, 2.5f);
+	}
 	Header.Margin(10.0f, &HeaderText);
 	HeaderText.VSplitLeft(38.0f, &HeaderBrand, &HeaderText);
-	HeaderBrand.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.20f), IGraphics::CORNER_ALL, 6.0f);
+	HeaderBrand.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.16f), IGraphics::CORNER_ALL, 6.0f);
 	Ui()->DoLabel(&HeaderBrand, "HZ", 16.0f, TEXTALIGN_MC);
 	HeaderText.VSplitRight(76.0f, &HeaderText, &HeaderStatus);
-	HeaderStatus.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.15f), IGraphics::CORNER_ALL, 6.0f);
+	HeaderStatus.Draw(ColorRGBA(Accent.r, Accent.g, Accent.b, 0.12f), IGraphics::CORNER_ALL, 6.0f);
 	Ui()->DoLabel(&HeaderStatus, Localize("7 РАЗДЕЛОВ"), 9.5f, TEXTALIGN_MC);
 	HeaderText.Margin(10.0f, &HeaderText);
 	HeaderText.HSplitTop(19.0f, &HeaderTitle, &HeaderHint);
 	Ui()->DoLabel(&HeaderTitle, Localize("HZ — ЗИМНИЙ РЕЖИМ"), 15.0f, TEXTALIGN_ML);
 	Ui()->DoLabel(&HeaderHint, Localize("Движение, визуальные настройки и тренировка"), 10.0f, TEXTALIGN_ML);
 	MainView.HSplitTop(8.0f, nullptr, &MainView);
-	MainView.VSplitLeft(166.0f, &Sidebar, &Content);
-	Sidebar.Draw(ColorRGBA(0.055f, 0.095f, 0.085f, 0.96f), IGraphics::CORNER_ALL, 8.0f);
+	MainView.VSplitLeft(178.0f, &Sidebar, &Content);
+	Sidebar.Draw(ColorRGBA(0.045f, 0.080f, 0.068f, 0.96f), IGraphics::CORNER_ALL, 8.0f);
 	Sidebar.Margin(8.0f, &Sidebar);
 	Sidebar.HSplitTop(22.0f, &NavHeader, &Sidebar);
 	Ui()->DoLabel(&NavHeader, Localize("РАЗДЕЛЫ"), 10.0f, TEXTALIGN_ML);
 	for(int i = 0; i < 7; ++i)
 	{
-		Sidebar.HSplitTop(44.0f, &Tab, &Sidebar);
+		Sidebar.HSplitTop(42.0f, &Tab, &Sidebar);
 		const bool Active = s_SelectedTab == i;
 		const bool Clicked = Ui()->DoButtonLogic(&s_aTabs[i], Active, &Tab, BUTTONFLAG_LEFT);
 		const bool Hovered = Ui()->HotItem() == &s_aTabs[i];
 		if(Active)
-			Tab.Draw(ColorRGBA(0.13f, 0.17f, 0.21f, 1.0f), IGraphics::CORNER_ALL, 6.0f);
+			Tab.Draw(ColorRGBA(0.12f, 0.19f, 0.15f, 1.0f), IGraphics::CORNER_ALL, 6.0f);
 		else if(Hovered)
-			Tab.Draw(ColorRGBA(0.11f, 0.14f, 0.18f, 1.0f), IGraphics::CORNER_ALL, 6.0f);
+			Tab.Draw(ColorRGBA(0.085f, 0.14f, 0.11f, 1.0f), IGraphics::CORNER_ALL, 6.0f);
 		else
-			Tab.Draw(ColorRGBA(0.075f, 0.095f, 0.125f, 0.90f), IGraphics::CORNER_ALL, 6.0f);
+			Tab.Draw(ColorRGBA(0.065f, 0.105f, 0.088f, 0.92f), IGraphics::CORNER_ALL, 6.0f);
 		Tab.VSplitLeft(3.0f, &Rail, &TabText);
-		Rail.Draw(Active ? Accent : ColorRGBA(0.20f, 0.25f, 0.30f, 0.75f), IGraphics::CORNER_ALL, 1.5f);
+		Rail.Draw(Active ? Accent : ColorRGBA(0.20f, 0.31f, 0.25f, 0.72f), IGraphics::CORNER_ALL, 1.5f);
 		TabText.Margin(6.0f, &TabText);
-		TabText.VSplitLeft(28.0f, &NumberBadge, &TabText);
-		NumberBadge.Draw(Active ? ColorRGBA(Accent.r, Accent.g, Accent.b, 0.22f) : ColorRGBA(0.13f, 0.16f, 0.20f, 1.0f), IGraphics::CORNER_ALL, 4.0f);
+		TabText.VSplitLeft(26.0f, &NumberBadge, &TabText);
+		NumberBadge.Draw(Active ? ColorRGBA(Accent.r, Accent.g, Accent.b, 0.22f) : ColorRGBA(0.10f, 0.15f, 0.12f, 1.0f), IGraphics::CORNER_ALL, 4.0f);
 		Ui()->DoLabel(&NumberBadge, apTabNumbers[i], 10.0f, TEXTALIGN_MC);
-		TabText.Margin(7.0f, &TabText);
-		TabText.HSplitTop(19.0f, &TabTitle, &TabHint);
-		Ui()->DoLabel(&TabTitle, Localize(apTabs[i]), 12.0f, TEXTALIGN_ML);
-		Ui()->DoLabel(&TabHint, Localize(apTabHints[i]), 9.5f, TEXTALIGN_ML);
+		TabText.Margin(8.0f, &TabText);
+		Ui()->DoLabel(&TabText, Localize(apTabs[i]), 12.5f, TEXTALIGN_ML);
 		if(Clicked)
 			s_SelectedTab = i;
-		Sidebar.HSplitTop(4.0f, nullptr, &Sidebar);
+		Sidebar.HSplitTop(5.0f, nullptr, &Sidebar);
 	}
-	Content.Draw(ColorRGBA(0.065f, 0.095f, 0.085f, 0.97f), IGraphics::CORNER_ALL, 8.0f);
+	Content.Draw(ColorRGBA(0.060f, 0.088f, 0.076f, 0.97f), IGraphics::CORNER_ALL, 8.0f);
 	Content.Margin(12.0f, &Content);
 	Content.HSplitTop(52.0f, &PanelHeader, &Content);
-	PanelHeader.Draw(ColorRGBA(0.095f, 0.12f, 0.155f, 0.98f), IGraphics::CORNER_ALL, 6.0f);
+	PanelHeader.Draw(ColorRGBA(0.082f, 0.12f, 0.096f, 0.98f), IGraphics::CORNER_ALL, 6.0f);
 	PanelHeader.VSplitLeft(4.0f, &PanelAccent, &PanelText);
 	PanelAccent.Draw(Accent, IGraphics::CORNER_ALL, 2.0f);
 	PanelText.Margin(9.0f, &PanelText);
