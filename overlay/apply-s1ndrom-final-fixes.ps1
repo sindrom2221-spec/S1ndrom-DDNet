@@ -255,23 +255,38 @@ void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char 
 		&s_aBindReaders[Index], &s_aBindClear[Index], &Control, s_aBinds[Index], false);
 	if(!Result.m_Aborted && Result.m_Bind != s_aBinds[Index])
 	{
-		// Remove stale duplicate slots for this command only. If the previous slot
-		// was reassigned elsewhere, leave that unrelated user bind intact.
-		for(int Modifier = 0; Modifier < KeyModifier::COMBINATION_COUNT; ++Modifier)
-		{
-			for(int Key = KEY_FIRST; Key < KEY_LAST; ++Key)
-			{
-				const char *pBoundCommand = GameClient()->m_Binds.Get(Key, Modifier);
-				if(pBoundCommand && str_comp(pBoundCommand, pCommand) == 0)
-					GameClient()->m_Binds.Bind(Key, "", false, Modifier);
-			}
-		}
+		// Follow DDNet's native key-binding flow: remove this row's previous slot,
+		// then assign the captured key. This avoids stale command-wide cleanup.
+		const CBindSlot PreviousBind = s_aBinds[Index];
+		if(PreviousBind.m_Key != KEY_UNKNOWN || Result.m_Bind.m_Key == KEY_UNKNOWN)
+			GameClient()->m_Binds.Bind(PreviousBind.m_Key, "", false, PreviousBind.m_ModifierMask);
 		if(Result.m_Bind.m_Key != KEY_UNKNOWN)
 			GameClient()->m_Binds.Bind(Result.m_Bind.m_Key, pCommand, false, Result.m_Bind.m_ModifierMask);
 		s_aBinds[Index] = Result.m_Bind;
+
+		if(Result.m_Bind.m_Key == KEY_UNKNOWN)
+		{
+			GameClient()->Echo("Привязка удалена");
+		}
+		else
+		{
+			const char *pActualCommand = GameClient()->m_Binds.Get(Result.m_Bind);
+			if(str_comp(pActualCommand, pCommand) != 0)
+			{
+				GameClient()->Echo("Ошибка: DDNet не сохранил привязку клавиши");
+			}
+			else
+			{
+				char aKeyName[64];
+				char aMessage[128];
+				GameClient()->m_Binds.GetKeyBindName(Result.m_Bind.m_Key, Result.m_Bind.m_ModifierMask, aKeyName, sizeof(aKeyName));
+				str_format(aMessage, sizeof(aMessage), "Привязка установлена: %s", aKeyName);
+				GameClient()->Echo(aMessage);
+			}
+		}
 	}
-	if(Index == 5)
-		Ui()->DoToolTip(&s_aBindReaders[5], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
+	if(Index == 5 || Index == 11)
+		Ui()->DoToolTip(&s_aBindReaders[Index], &MainView, Localize("Hold the assigned key to make Dummy hammer. The game's server still limits actual hit cooldown."));
 	else
 		Ui()->DoToolTip(&s_aBindReaders[Index], &MainView, Localize("A key can run one command at a time; assigning this key replaces its previous command."));
 }
