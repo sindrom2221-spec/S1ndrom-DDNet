@@ -45,9 +45,9 @@ if($SourceProbe.streams.Count -ne 1 -or $SourceProbe.streams[0].codec_name -ne "
 }
 
 # DDNet's data pipeline expects WavPack (.wv) source audio, not MP3.
-# Repack into fixed 4096-sample frames; this avoids tiny tail frames being
-# passed as the initial block size by some MP3 decoders.
-& $Ffmpeg.Source -y -hide_banner -loglevel error -i $Mp3Path -map_metadata -1 -vn -af "asetnsamples=n=4096:p=1" -sample_fmt s16p -c:a wavpack -compression_level 3 $WvPath
+# Lower the uploaded shot by 20% and repack into fixed 4096-sample frames;
+# this avoids tiny tail frames being passed as the initial block size by some MP3 decoders.
+& $Ffmpeg.Source -y -hide_banner -loglevel error -i $Mp3Path -map_metadata -1 -vn -af "volume=0.8,asetnsamples=n=4096:p=1" -sample_fmt s16p -c:a wavpack -compression_level 3 $WvPath
 if($LASTEXITCODE -ne 0 -or -not (Test-Path $WvPath)) {
     throw "Failed to convert the T-34 MP3 to WavPack."
 }
