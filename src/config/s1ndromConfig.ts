@@ -18,6 +18,15 @@ export interface S1ndromConfig {
   cl_hz_grenade_trajectory: boolean;
   cl_hz_test_mode: boolean; // session-only, resets on reload
 
+  // Global New Year Festive Theme (HZ -> Theme tab)
+  cl_hz_festive: boolean;
+  cl_hz_festive_global: boolean;
+  cl_hz_festive_palette: 0 | 1 | 2 | 3; // 0 Ruby & Gold, 1 Ice Aurora, 2 Emerald Pine, 3 Violet Frost
+  cl_hz_festive_snow: boolean;
+  cl_hz_festive_topbar: boolean;
+  cl_hz_festive_glow: boolean;
+  cl_hz_festive_intensity: number; // 30..100 %
+
   // Player Visuals — Outline
   cl_s1ndrom_visual_outline: boolean;
   cl_s1ndrom_visual_outline_color: string;
@@ -102,6 +111,14 @@ export const DEFAULT_CONFIG: S1ndromConfig = {
   cl_hz_trajectory: true,
   cl_hz_grenade_trajectory: true,
   cl_hz_test_mode: false,
+
+  cl_hz_festive: true,
+  cl_hz_festive_global: true,
+  cl_hz_festive_palette: 0,
+  cl_hz_festive_snow: true,
+  cl_hz_festive_topbar: true,
+  cl_hz_festive_glow: true,
+  cl_hz_festive_intensity: 85,
 
   // Exact defaults from apply-visuals-customization.ps1 ColorRGBA values
   cl_s1ndrom_visual_outline: true,
@@ -313,6 +330,15 @@ export function generateAutoexecCfg(cfg: S1ndromConfig, binds: KeyBindsMap): str
     `cl_s1ndrom_dummy_hammer_interval ${cfg.cl_s1ndrom_dummy_hammer_interval}`,
     `cl_hz_trajectory ${b(cfg.cl_hz_trajectory)}`,
     `cl_hz_grenade_trajectory ${b(cfg.cl_hz_grenade_trajectory)}`,
+    '',
+    '# HZ Global New Year Theme',
+    `cl_hz_festive ${b(cfg.cl_hz_festive)}`,
+    `cl_hz_festive_global ${b(cfg.cl_hz_festive_global)}`,
+    `cl_hz_festive_palette ${cfg.cl_hz_festive_palette}`,
+    `cl_hz_festive_snow ${b(cfg.cl_hz_festive_snow)}`,
+    `cl_hz_festive_topbar ${b(cfg.cl_hz_festive_topbar)}`,
+    `cl_hz_festive_glow ${b(cfg.cl_hz_festive_glow)}`,
+    `cl_hz_festive_intensity ${cfg.cl_hz_festive_intensity}`,
     '',
     '# Visuals — Outline / Halo / Tracers',
     `cl_s1ndrom_visual_outline ${b(cfg.cl_s1ndrom_visual_outline)}`,
