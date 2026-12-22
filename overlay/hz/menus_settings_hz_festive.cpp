@@ -1566,7 +1566,8 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Check(&g_Config.m_ClHzPvpPractice, "Включить тренировочные подсказки");
 		Check(&g_Config.m_ClHzPvpDistance, "Показывать расстояние до ближайшего игрока");
 		Check(&g_Config.m_ClHzPvpHookLine, "Показывать направление и дальность крюка");
-		Note("Тренировка только показывает дистанцию и направление крюка; прицел и ввод остаются ручными.", 44.0f);
+		Check(&g_Config.m_ClHzPvpAntiHook, "AntiHook: автоматически уклоняться от вражеского крюка");
+		Note("Подсказки показывают дистанцию и направление крюка; AntiHook может автоматически менять движение или прыжок при угрозе.", 48.0f);
 		break;
 	}
 
