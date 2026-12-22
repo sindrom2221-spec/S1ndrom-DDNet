@@ -149,6 +149,16 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-festive.ps1"
 
+      - name: Set up FFmpeg for the custom laser sound
+        uses: FedericoCarboni/setup-ffmpeg@36c6454b5a2348e7794ba2d82a21506605921e3d
+        with:
+          ffmpeg-version: release
+
+      - name: Convert and register the T-34 laser fire sound
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/hz/apply-laser-sound.ps1"
+
       - name: Fix standard max calls for MSVC
         shell: pwsh
         run: |
