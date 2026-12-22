@@ -8,6 +8,9 @@ on:
       - "overlay/**"
       - ".github/workflows/build-s1ndrom-windows.yml"
       - "README.md"
+      - "src/config/ddnetFestiveExport.ts"
+      - "src/config/s1ndromConfig.ts"
+      - "public/ddnet-festive-data/**"
   workflow_dispatch:
 
 permissions:
