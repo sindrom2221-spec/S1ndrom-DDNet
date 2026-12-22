@@ -32,7 +32,7 @@ if($LASTEXITCODE -ne 0 -or -not ($EncoderList | Select-String -Pattern '\b wavpa
 }
 
 # Validate the uploaded source before converting it.
-$SourceProbeJson = & $Ffprobe.Source -v error -select_streams a:0 -show_entries "stream=codec_name,sample_rate,channels:format=duration" -of json $Mp3Path
+$SourceProbeJson = & $Ffprobe.Source -v error -select_streams a:0 -show_entries "stream=codec_name,sample_fmt,sample_rate,channels,bits_per_raw_sample:format=duration" -of json $Mp3Path
 if($LASTEXITCODE -ne 0) {
     throw "FFprobe could not inspect the uploaded T-34 MP3."
 }
@@ -44,7 +44,7 @@ if($SourceProbe.streams.Count -ne 1 -or $SourceProbe.streams[0].codec_name -ne "
 # DDNet's data pipeline expects WavPack (.wv) source audio, not MP3.
 # Repack into fixed 4096-sample frames; this avoids tiny tail frames being
 # passed as the initial block size by some MP3 decoders.
-& $Ffmpeg.Source -y -hide_banner -loglevel error -i $Mp3Path -map_metadata -1 -vn -af "asetnsamples=n=4096:p=1" -c:a wavpack -compression_level 3 $WvPath
+& $Ffmpeg.Source -y -hide_banner -loglevel error -i $Mp3Path -map_metadata -1 -vn -af "asetnsamples=n=4096:p=1" -sample_fmt s16p -c:a wavpack -compression_level 3 $WvPath
 if($LASTEXITCODE -ne 0 -or -not (Test-Path $WvPath)) {
     throw "Failed to convert the T-34 MP3 to WavPack."
 }
@@ -56,6 +56,9 @@ if($LASTEXITCODE -ne 0) {
 $Probe = $ProbeJson | ConvertFrom-Json
 if($Probe.streams.Count -ne 1 -or $Probe.streams[0].codec_name -ne "wavpack") {
     throw "Generated sound is not a valid single-stream WavPack file."
+}
+if($Probe.streams[0].sample_fmt -ne "s16p" -or [int]$Probe.streams[0].bits_per_raw_sample -ne 16) {
+    throw "DDNet laser audio must be 16-bit integer WavPack (s16p); got $($Probe.streams[0].sample_fmt), $($Probe.streams[0].bits_per_raw_sample)-bit."
 }
 $Duration = [double]::Parse([string]$Probe.format.duration, [Globalization.CultureInfo]::InvariantCulture)
 if($Duration -le 0.0) {
