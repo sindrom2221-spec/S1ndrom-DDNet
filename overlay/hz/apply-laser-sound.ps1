@@ -83,6 +83,9 @@ if($Content.Contains($NewSound)) {
 Remove-Item $Mp3Path -Force
 
 $SizeKb = [Math]::Round((Get-Item $WvPath).Length / 1KB, 1)
-Write-Host ("Registered T-34 laser fire sound: {0}s, {1} kHz, {2} channel(s), {3} KB WavPack." -f
-    [Math]::Round($Duration, 2), $Probe.streams[0].sample_rate / 1000.0, $Probe.streams[0].channels, $SizeKb)
+$DurationText = ([Math]::Round($Duration, 2)).ToString([Globalization.CultureInfo]::InvariantCulture)
+$RateKhz = ([Math]::Round(([double]$Probe.streams[0].sample_rate) / 1000.0, 1)).ToString([Globalization.CultureInfo]::InvariantCulture)
+$Channels = [int]$Probe.streams[0].channels
+$SizeText = $SizeKb.ToString([Globalization.CultureInfo]::InvariantCulture)
+Write-Host ("Registered T-34 laser fire sound: " + $DurationText + "s, " + $RateKhz + " kHz, " + $Channels + " channel(s), " + $SizeText + " KB WavPack.")
 Write-Host "The custom sample uses DDNet's regular SOUND_LASER_FIRE event and weapon sound channel."
