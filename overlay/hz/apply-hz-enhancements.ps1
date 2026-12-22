@@ -767,7 +767,7 @@ if(-not $GameClient.Contains("m_Controls.RenderS1ndromTrajectory();")) {
 $SettingsPath = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
 $Settings = Read-Utf8 $SettingsPath
 if(-not $Settings.Contains("static CButtonContainer s_aBindReaders[32];") -or -not $Settings.Contains("if(Index < 0 || Index >= 32)")) {
-	throw "Expected the live-synchronized HZ bind helper to support 20 commands."
+	throw "Expected the live-synchronized HZ bind helper to support 32 slots."
 }
 
 # Apply the prepared HZ page after updating its shared key reader.
