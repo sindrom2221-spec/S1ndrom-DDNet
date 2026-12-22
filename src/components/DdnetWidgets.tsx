@@ -135,7 +135,7 @@ export function DdnetScrollbarOption({
           onChange={(e) => onChange(Number(e.target.value))}
           className="relative z-10 h-full w-full cursor-pointer opacity-0"
         />
-        <span className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[12px] font-semibold text-[#fffef5] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center font-mono text-[11.5px] font-semibold tabular-nums text-[#fffef5] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
           {value}
           {unit}
         </span>
@@ -178,24 +178,25 @@ export function DdnetBindRow({
 
   return (
     <div className="flex h-[29px] w-full items-center px-1.5" title={cmd}>
-      <div className="w-[184px] shrink-0 truncate pr-2 text-[13px] text-[#edf6ff]">{label}</div>
+      <div className="w-[184px] shrink-0 truncate pr-2 text-[12.5px] text-[#edf6ff]">{label}</div>
       <div className="flex flex-1 items-center gap-[4px] px-[2px]">
         <button
           type="button"
           onClick={() => setListening((v) => !v)}
-          className={`festive-btn flex h-[22px] flex-1 items-center justify-center rounded-[4px] border font-mono text-[11.5px] font-medium cursor-pointer select-none ${
+          className={`festive-btn flex h-[22px] flex-1 items-center justify-center rounded-[4px] border font-mono text-[11px] font-medium cursor-pointer select-none whitespace-nowrap ${
             listening
               ? 'festive-listening border-[#ffd56b] bg-[#a36e15]/80 text-[#fffbe6]'
-              : 'border-[#bae0ff]/28 bg-[#05121f]/60 text-[#f0f7ff] hover:border-[#ffd56b]/60 hover:bg-[#102d47]/70'
+              : 'border-[#bae0ff]/24 bg-[#05121f]/65 text-[#f0f7ff] hover:border-[#ffd56b]/60 hover:bg-[#102d47]/70'
           }`}
         >
-          {listening ? 'Press a key...' : currentKey ? currentKey.toUpperCase() : ''}
+          {listening ? 'Нажми клавишу…' : currentKey ? currentKey.toUpperCase() : '—'}
         </button>
         <button
           type="button"
           onClick={() => onBind(index, null)}
-          title="Clear bind"
-          className="festive-btn flex h-[22px] w-[24px] shrink-0 items-center justify-center rounded-[4px] border border-[#bae0ff]/22 bg-[#05121f]/55 text-[12px] text-[#dbeeff]/80 hover:border-[#ff4d5e]/60 hover:bg-[#5c1620]/70 hover:text-white cursor-pointer"
+          title="Очистить бинд"
+          aria-label={`Очистить бинд: ${label}`}
+          className="festive-btn flex h-[22px] w-[24px] shrink-0 items-center justify-center rounded-[4px] border border-[#bae0ff]/22 bg-[#05121f]/55 text-[13px] leading-none text-[#dbeeff]/80 hover:border-[#ff4d5e]/60 hover:bg-[#5c1620]/70 hover:text-white cursor-pointer"
         >
           ×
         </button>

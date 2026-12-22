@@ -6,11 +6,11 @@ type PreviewMode = 'after' | 'compare' | 'before';
 type HzTabId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 const HZ_TABS_LOCALIZED: { id: HzTabId; label: string }[] = [
-  { id: 0, label: 'Прицеливаться' },
-  { id: 1, label: 'Avoid' },
+  { id: 0, label: 'Прицел' },
+  { id: 1, label: 'Фриз' },
   { id: 2, label: 'TAS' },
-  { id: 3, label: 'Misc' },
-  { id: 4, label: 'Visuals' },
+  { id: 3, label: 'Разное' },
+  { id: 4, label: 'Визуалы' },
   { id: 5, label: 'Fly Helper' },
   { id: 6, label: 'Дамми' },
   { id: 7, label: 'Тема' },
@@ -814,50 +814,86 @@ function FestivePillToggle({
 }
 
 function DdnetNativeBindRow({
+  index,
   label,
   boundKey,
-  accent,
   compact = false,
   festive,
+  onBind,
 }: {
+  index: number;
   label: string;
   boundKey?: string;
-  accent: string;
   compact?: boolean;
   festive: boolean;
+  onBind: (index: number, key: string | null) => void;
 }) {
+  const [listening, setListening] = useState(false);
+
+  useEffect(() => {
+    if (!listening) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        setListening(false);
+        return;
+      }
+      onBind(index, e.key.toLowerCase());
+      setListening(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [listening, index, onBind]);
+
   return (
     <div
-      className={`relative flex ${
-        compact ? 'h-[24px]' : 'h-[27px]'
-      } items-center justify-between gap-3 rounded-[5px] pr-[3px] ${
-        festive ? 'bg-[#0e233a]/46 pl-[9px]' : 'pl-[2px]'
+      className={`flex ${
+        compact ? 'h-[25px]' : 'h-[28px]'
+      } items-center justify-between gap-3 rounded-[6px] pr-[3px] ${
+        festive
+          ? 'border border-[#bae0ff]/10 bg-[#0e233a]/48 pl-[9px]'
+          : 'pl-[2px]'
       }`}
     >
-      {festive && (
-        <span
-          className="absolute bottom-[5px] left-0 top-[5px] w-[2.5px] rounded-full"
-          style={{ backgroundColor: hexToRgba(accent, 0.68) }}
-        />
-      )}
-      <span className="w-[44%] truncate text-[12.5px] leading-none text-white/92">
+      <span className="w-[46%] truncate text-[12px] leading-none text-white/92">
         {label}
       </span>
       <div className="flex flex-1 items-center gap-1">
-        <div
+        <button
+          type="button"
+          onClick={() => setListening((v) => !v)}
           className={`flex ${
             compact ? 'h-[19px]' : 'h-[21px]'
-          } flex-1 items-center justify-center rounded-[3px] bg-[#9aa0a6]/88 text-[11.5px] font-medium text-[#111]`}
+          } flex-1 items-center justify-center rounded-[4px] font-mono text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            listening
+              ? 'festive-listening border border-[#ffd56b] bg-[#8f5e0c]/90 text-[#fffbe6]'
+              : festive
+              ? 'border border-[#bae0ff]/20 bg-[#0b1f33]/80 text-[#eef6ff] hover:border-[#ffd56b]/55 hover:bg-[#143352]/90'
+              : 'bg-[#9aa0a6]/88 text-[#111]'
+          }`}
         >
-          {boundKey || ''}
-        </div>
-        <div
+          {listening
+            ? 'Клавиша…'
+            : boundKey
+            ? boundKey.toUpperCase()
+            : '—'}
+        </button>
+        <button
+          type="button"
+          onClick={() => onBind(index, null)}
+          title="Очистить бинд"
+          aria-label={`Очистить бинд: ${label}`}
           className={`flex ${
             compact ? 'h-[19px] w-[21px]' : 'h-[21px] w-[23px]'
-          } shrink-0 items-center justify-center rounded-[3px] bg-white/92 text-[#222]`}
+          } shrink-0 items-center justify-center rounded-[4px] transition-colors cursor-pointer ${
+            festive
+              ? 'border border-[#bae0ff]/18 bg-[#0b1f33]/80 text-[#b9d6ef] hover:border-[#ff4d5e]/60 hover:bg-[#5c1620]/80 hover:text-white'
+              : 'bg-white/92 text-[#222] hover:bg-white'
+          }`}
         >
           <Trash2 className="h-3 w-3" />
-        </div>
+        </button>
       </div>
     </div>
   );
@@ -865,52 +901,34 @@ function DdnetNativeBindRow({
 
 function SectionTitle({
   title,
-  badge,
+  kicker,
   accent,
   festive,
 }: {
   title: string;
-  badge?: string;
+  kicker?: string;
   accent: string;
   festive: boolean;
 }) {
   return (
-    <div className="mt-[2px] flex shrink-0 flex-col">
-      <div className="flex h-[27px] items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-[6.5px]">
-          {festive && (
-            <span
-              className="h-[17px] w-[3.5px] shrink-0 rounded-full"
-              style={{
-                backgroundColor: accent,
-                boxShadow: `0 0 8px ${hexToRgba(accent, 0.6)}`,
-              }}
-            />
-          )}
-          <span
-            className="truncate text-[14.5px] font-medium leading-none"
-            style={{ color: festive ? accent : '#ffffff' }}
-          >
-            {title}
-          </span>
-        </div>
-        {festive && badge && (
-          <span
-            className="flex h-[17px] w-[88px] shrink-0 items-center justify-center rounded-full border text-[9.6px] font-semibold leading-none tracking-[0.06em]"
-            style={{
-              backgroundColor: 'rgba(13, 31, 54, 0.85)',
-              borderColor: hexToRgba(accent, 0.38),
-              color: hexToRgba(accent, 0.95),
-            }}
-          >
-            {badge}
+    <div className="mt-[4px] flex shrink-0 flex-col">
+      <div className="flex h-[25px] items-center justify-between gap-2">
+        <span
+          className="truncate text-[14px] font-semibold leading-none tracking-tight"
+          style={{ color: festive ? accent : '#ffffff' }}
+        >
+          {title}
+        </span>
+        {festive && kicker && (
+          <span className="shrink-0 text-[10.5px] font-medium text-[#9ec0de]/85">
+            {kicker}
           </span>
         )}
       </div>
       {festive && (
         <div
-          className="mb-[3px] h-[1px] w-full"
-          style={{ backgroundColor: hexToRgba(accent, 0.22) }}
+          className="mb-[4px] h-[1px] w-full"
+          style={{ backgroundColor: hexToRgba(accent, 0.24) }}
         />
       )}
     </div>
@@ -919,11 +937,9 @@ function SectionTitle({
 
 function NoteCard({
   text,
-  accent,
   festive,
 }: {
   text: string;
-  accent: string;
   festive: boolean;
 }) {
   if (!festive) {
@@ -932,12 +948,8 @@ function NoteCard({
     );
   }
   return (
-    <div className="relative mt-[3px] mb-[2px] flex min-h-[38px] items-center rounded-[6px] bg-[#0a1a2c]/62 py-[6px] pl-[12px] pr-[10px]">
-      <span
-        className="absolute bottom-[6px] left-0 top-[6px] w-[3px] rounded-full"
-        style={{ backgroundColor: hexToRgba(accent, 0.75) }}
-      />
-      <p className="text-[11.4px] leading-[1.38] text-[#d6ebff]/90">{text}</p>
+    <div className="mt-[4px] mb-[2px] flex min-h-[38px] items-center rounded-[6px] border border-[#bae0ff]/12 bg-[#0a1a2c]/65 px-[11px] py-[7px]">
+      <p className="text-[11.5px] leading-[1.42] text-[#cfe5fb]/92">{text}</p>
     </div>
   );
 }
@@ -964,27 +976,29 @@ function SliderRow({
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   return (
     <div
-      className={`flex h-[30px] items-center gap-3 rounded-[5px] pr-[6px] ${
-        festive ? 'bg-[#0e233a]/46 pl-[10px]' : 'pl-[2px]'
+      className={`flex h-[30px] items-center gap-3 rounded-[6px] pr-[6px] ${
+        festive
+          ? 'border border-[#bae0ff]/10 bg-[#0e233a]/48 pl-[10px]'
+          : 'pl-[2px]'
       }`}
     >
-      <span className="w-[182px] shrink-0 truncate text-[12.6px] leading-none text-white/92">
+      <span className="w-[178px] shrink-0 truncate text-[12px] leading-none text-white/92">
         {label}
       </span>
-      <div className="relative flex h-[20px] flex-1 items-center overflow-visible rounded-[5px] bg-[#05101d]/88">
-        {festive && (
+      <div className="relative flex h-[20px] flex-1 items-center rounded-[5px] bg-[#05101d]/90">
+        {festive ? (
           <>
             <div
-              className="absolute bottom-0 left-0 top-0 overflow-hidden rounded-[5px]"
+              className="pointer-events-none absolute bottom-0 left-0 top-0 overflow-hidden rounded-[5px]"
               style={{
                 width: `${Math.max(5, pct)}%`,
                 backgroundColor: hexToRgba(accent, 0.88),
               }}
             >
-              <div className="h-[40%] w-full rounded-t-[4px] bg-white/22" />
+              <div className="h-[42%] w-full rounded-t-[4px] bg-white/20" />
             </div>
             <span
-              className="pointer-events-none absolute top-1/2 z-10 h-[12.5px] w-[12.5px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-[#f0f9ff]"
+              className="pointer-events-none absolute top-1/2 z-10 h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-[#f0f9ff]"
               style={{
                 left: `${Math.max(3, Math.min(97, pct))}%`,
                 borderColor: accent,
@@ -992,6 +1006,11 @@ function SliderRow({
               }}
             />
           </>
+        ) : (
+          <div
+            className="pointer-events-none absolute bottom-0 left-0 top-0 rounded-[5px] bg-white/35"
+            style={{ width: `${pct}%` }}
+          />
         )}
         <input
           type="range"
@@ -999,9 +1018,10 @@ function SliderRow({
           max={max}
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="relative z-20 h-full w-full cursor-pointer opacity-0"
+          aria-label={label}
+          className="absolute inset-0 z-20 h-full w-full cursor-pointer opacity-0"
         />
-        <span className="pointer-events-none relative z-10 w-full pr-2 text-right text-[11px] font-semibold text-white">
+        <span className="pointer-events-none absolute right-2 top-1/2 z-10 -translate-y-1/2 font-mono text-[10.5px] font-semibold tabular-nums text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
           {value}
           {unit}
         </span>
@@ -1014,13 +1034,14 @@ function InGameV3Panel({
   config,
   binds,
   onUpdate,
+  onBind,
 }: {
   config: S1ndromConfig;
   binds: KeyBindsMap;
   onUpdate: <K extends keyof S1ndromConfig>(k: K, v: S1ndromConfig[K]) => void;
+  onBind: (index: number, key: string | null) => void;
 }) {
   const [tab, setTab] = useState<HzTabId>(7);
-  const [hoveredTab, setHoveredTab] = useState<HzTabId | null>(null);
   const festive = config.cl_hz_festive;
   const globalPal = GLOBAL_PALETTES[config.cl_hz_festive_palette] ?? GLOBAL_PALETTES[0];
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -1057,38 +1078,35 @@ function InGameV3Panel({
       )}
 
       <div
-        className={`relative z-10 flex h-full w-full flex-col px-[14px] pb-[14px] ${
+        className={`relative z-10 flex h-full w-full flex-col px-[16px] pb-[14px] ${
           festive ? 'pt-[42px]' : 'pt-[14px]'
         }`}
       >
-        {/* Header: Star + HZ + Live New Year countdown pill + Festive pill toggle */}
-        <div className="flex h-[32px] shrink-0 items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            {festive && (
-              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-[#ffd56b]">
-                <path
-                  d="M8 0.5L9.4 6.6L15.5 8L9.4 9.4L8 15.5L6.6 9.4L0.5 8L6.6 6.6Z"
-                  fill="currentColor"
-                />
-              </svg>
-            )}
+        {/* Header: HZ + quiet unboxed countdown + Festive toggle */}
+        <div className="flex h-[32px] shrink-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
             <span
-              className={`text-[20.5px] font-medium leading-none tracking-wide ${
+              className={`text-[19px] font-bold leading-none tracking-tight ${
                 festive ? 'text-[#ffd56b]' : 'text-white'
               }`}
             >
               HZ
             </span>
             {festive && (
-              <span className="ml-1 rounded-full border border-[#bf2942]/65 bg-[#0f2640]/85 px-2.5 py-[2px] text-[10.5px] font-semibold tracking-wider text-[#ffd56b] shadow-[0_0_10px_rgba(191,41,66,0.3)]">
-                {daysLeft > 0 ? `NEW YEAR: ${daysLeft}d` : 'HAPPY NEW YEAR!'}
-              </span>
+              <>
+                <span aria-hidden="true" className="text-[#bae0ff]/35">
+                  ·
+                </span>
+                <span className="truncate text-[11.5px] font-medium tabular-nums text-[#d6ebff]/88">
+                  {daysLeft > 0 ? `До Нового года: ${daysLeft} дн.` : 'С Новым годом!'}
+                </span>
+              </>
             )}
           </div>
-          <div className="w-[156px]">
+          <div className="shrink-0">
             <FestivePillToggle
               checked={festive}
-              label="Festive theme"
+              label="Новогодняя тема"
               card={false}
               onToggle={(e) => {
                 triggerSparkle(e);
@@ -1100,24 +1118,21 @@ function InGameV3Panel({
 
         {festive && (
           <div
-            className="mb-[8px] mt-[1px] h-[1px] w-full transition-colors duration-200"
-            style={{ backgroundColor: hexToRgba(accent, 0.3) }}
+            className="mb-[9px] mt-[2px] h-[1px] w-full transition-colors duration-200"
+            style={{ backgroundColor: hexToRgba(accent, 0.28) }}
           />
         )}
 
-        <div className="flex min-h-0 flex-1 gap-[16px]">
-          {/* Wider 138px sidebar so "Прицеливаться" and new 8th tab "Тема" fit cleanly */}
-          <div className="flex w-[138px] shrink-0 flex-col gap-[5px]">
+        <div className="flex min-h-0 flex-1 gap-[14px]">
+          {/* Sidebar */}
+          <div className="flex w-[124px] shrink-0 flex-col gap-[5px]">
             {HZ_TABS_LOCALIZED.map((item) => {
               const active = tab === item.id;
-              const hovered = hoveredTab === item.id;
               const tabCol = item.id === 7 ? globalPal.primary : TAB_ACCENTS[item.id];
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onMouseEnter={() => setHoveredTab(item.id)}
-                  onMouseLeave={() => setHoveredTab(null)}
                   onClick={(e) => {
                     triggerSparkle(e);
                     setTab(item.id);
@@ -1126,35 +1141,23 @@ function InGameV3Panel({
                     festive && active
                       ? {
                           backgroundColor: tabActiveFill(tabCol),
-                          borderColor: hexToRgba(tabCol, 0.82),
-                          boxShadow: `0 0 16px ${hexToRgba(tabCol, 0.38)}`,
+                          borderColor: hexToRgba(tabCol, 0.85),
+                          boxShadow: `0 0 14px ${hexToRgba(tabCol, 0.36)}`,
                         }
                       : undefined
                   }
-                  className={`relative flex h-[33px] items-center justify-center rounded-[6px] pl-[8px] pr-[6px] text-[12.6px] leading-none transition-all cursor-pointer ${
+                  className={`relative flex h-[32px] items-center justify-center rounded-[6px] px-2.5 text-[12px] leading-none whitespace-nowrap transition-all cursor-pointer ${
                     festive
                       ? active
-                        ? 'festive-btn festive-btn-active border font-medium text-[#fffaf0]'
-                        : 'festive-btn border border-[#9ac8f2]/12 bg-[#0c2036]/72 text-[#e0effc]/92 hover:-translate-y-[1px] hover:bg-[#173858]/86'
+                        ? 'festive-btn festive-btn-active border font-semibold text-[#fffaf0]'
+                        : 'festive-btn border border-[#9ac8f2]/14 bg-[#0c2036]/74 font-medium text-[#d8ebfc]/90 hover:-translate-y-[1px] hover:bg-[#173858]/86'
                       : active
-                      ? 'bg-[#666]/85 text-white'
+                      ? 'bg-[#666]/85 font-medium text-white'
                       : 'bg-[#222]/65 text-white/80 hover:bg-[#333]/80'
                   }`}
                 >
                   {festive && active && (
-                    <>
-                      <span className="pointer-events-none absolute -top-[2px] left-[14px] right-[14px] h-[3.5px] rounded-full bg-[#eff8ff]/88 shadow-[0_0_4px_rgba(255,255,255,0.45)]" />
-                      <span
-                        className="pointer-events-none absolute bottom-[8px] left-[3px] top-[8px] w-[3px] rounded-full"
-                        style={{ backgroundColor: tabCol }}
-                      />
-                    </>
-                  )}
-                  {festive && !active && hovered && (
-                    <span
-                      className="pointer-events-none absolute bottom-[10px] left-[3px] top-[10px] w-[2.5px] rounded-full"
-                      style={{ backgroundColor: hexToRgba(tabCol, 0.65) }}
-                    />
+                    <span className="pointer-events-none absolute -top-[1.5px] left-[16px] right-[16px] h-[3px] rounded-full bg-[#eff8ff]/90 shadow-[0_0_4px_rgba(255,255,255,0.45)]" />
                   )}
                   <span className="truncate">{item.label}</span>
                 </button>
@@ -1163,18 +1166,18 @@ function InGameV3Panel({
           </div>
 
           {/* Content area */}
-          <div className="flex min-w-0 flex-1 flex-col gap-[3px] overflow-y-auto pr-1 pt-[2px]">
+          <div className="flex min-w-0 flex-1 flex-col gap-[3.5px] overflow-y-auto pr-1">
             {tab === 0 && (
               <>
                 <SectionTitle
                   festive={festive}
                   accent={accent}
-                  title="Hook Aim"
-                  badge="AIM"
+                  title="Хук-аим"
+                  kicker="Прицеливание"
                 />
                 <FestivePillToggle
                   checked={config.cl_hook_aim}
-                  label="Enable Hook Aim"
+                  label="Включить хук-аим"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate('cl_hook_aim', !config.cl_hook_aim);
@@ -1182,7 +1185,7 @@ function InGameV3Panel({
                 />
                 <FestivePillToggle
                   checked={config.cl_hook_aim_show_fov}
-                  label="Show FOV"
+                  label="Показывать FOV"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate('cl_hook_aim_show_fov', !config.cl_hook_aim_show_fov);
@@ -1191,7 +1194,7 @@ function InGameV3Panel({
                 <SliderRow
                   festive={festive}
                   accent={accent}
-                  label="FOV angle"
+                  label="Угол FOV"
                   value={config.cl_hook_aim_fov}
                   min={5}
                   max={180}
@@ -1199,21 +1202,22 @@ function InGameV3Panel({
                   onChange={(v) => onUpdate('cl_hook_aim_fov', v)}
                 />
                 <DdnetNativeBindRow
+                  index={0}
                   festive={festive}
-                  accent={accent}
-                  label="Hook Aim bind"
+                  label="Бинд хук-аима"
                   boundKey={keyOf(0)}
+                  onBind={onBind}
                 />
                 <DdnetNativeBindRow
+                  index={1}
                   festive={festive}
-                  accent={accent}
-                  label="FOV display bind"
+                  label="Бинд отображения FOV"
                   boundKey={keyOf(1)}
+                  onBind={onBind}
                 />
                 <NoteCard
                   festive={festive}
-                  accent={accent}
-                  text="The FOV is a visual overlay. Hook Aim still checks line of sight and only adjusts aim while hook is held."
+                  text="FOV — визуальный сектор. Хук-аим проверяет линию видимости и корректирует прицел только при удержании хука."
                 />
               </>
             )}
@@ -1223,37 +1227,37 @@ function InGameV3Panel({
                 <SectionTitle
                   festive={festive}
                   accent={accent}
-                  title="Avoid Freeze"
-                  badge="FREEZE"
+                  title="Избегать фриза"
+                  kicker="Защита"
                 />
                 <FestivePillToggle
                   checked={config.cl_avoid_freeze}
-                  label="Avoid Freeze"
+                  label="Включить Avoid Freeze"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate('cl_avoid_freeze', !config.cl_avoid_freeze);
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={3}
                   festive={festive}
-                  accent={accent}
-                  label="Avoid Freeze bind"
+                  label="Бинд Avoid Freeze"
                   boundKey={keyOf(3)}
+                  onBind={onBind}
                 />
                 <SliderRow
                   festive={festive}
                   accent={accent}
-                  label="Reaction window"
+                  label="Окно реакции"
                   value={config.cl_hz_avoid_lookahead}
                   min={1}
                   max={8}
-                  unit=" ticks"
+                  unit=" тик."
                   onChange={(v) => onUpdate('cl_hz_avoid_lookahead', v)}
                 />
                 <NoteCard
                   festive={festive}
-                  accent={accent}
-                  text="The predictor uses local DDNet physics. Teleports, impulses and server corrections can change the result."
+                  text="Предиктор использует локальную физику DDNet. Телепорты, импульсы и правки сервера могут влиять на результат."
                 />
               </>
             )}
@@ -1263,56 +1267,58 @@ function InGameV3Panel({
                 <SectionTitle
                   festive={festive}
                   accent={accent}
-                  title="TAS — test mode"
-                  badge="TEST"
+                  title="TAS — тестовый режим"
+                  kicker="Локально"
                 />
                 <FestivePillToggle
                   checked={config.cl_hz_test_mode}
-                  label="Enable private test mode"
+                  label="Включить приватный тестовый режим"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate('cl_hz_test_mode', !config.cl_hz_test_mode);
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={8}
                   festive={festive}
-                  accent={accent}
-                  label="Test mode bind"
+                  label="Бинд тестового режима"
                   boundKey={keyOf(8)}
+                  onBind={onBind}
                 />
                 <NoteCard
                   festive={festive}
-                  accent={accent}
-                  text="Use only on your own or an authorized test server. This switch cannot verify server ownership."
+                  text="Используй только на своём или разрешённом тестовом сервере."
                 />
                 <SectionTitle
                   festive={festive}
                   accent={accent}
-                  title="TAS controls"
-                  badge="REC / PLAY"
+                  title="Управление TAS"
+                  kicker="Запись и повтор"
                 />
                 <DdnetNativeBindRow
+                  index={9}
                   festive={festive}
-                  accent={accent}
-                  label="Start recording"
+                  label="Начать запись"
                   boundKey={keyOf(9)}
+                  onBind={onBind}
                 />
                 <DdnetNativeBindRow
+                  index={10}
                   festive={festive}
-                  accent={accent}
-                  label="Play recording"
+                  label="Воспроизвести запись"
                   boundKey={keyOf(10)}
+                  onBind={onBind}
                 />
                 <DdnetNativeBindRow
+                  index={11}
                   festive={festive}
-                  accent={accent}
-                  label="Stop TAS"
+                  label="Остановить TAS"
                   boundKey={keyOf(11)}
+                  onBind={onBind}
                 />
                 <NoteCard
                   festive={festive}
-                  accent={accent}
-                  text="Recording holds up to 60 seconds of input in memory. Commands: hz_tas_record, hz_tas_play, hz_tas_stop."
+                  text="Запись хранит до 60 секунд ввода в памяти. Команды: hz_tas_record, hz_tas_play, hz_tas_stop."
                 />
               </>
             )}
@@ -1323,9 +1329,10 @@ function InGameV3Panel({
                   festive={festive}
                   accent={accent}
                   title="Перемещение"
-                  badge="MOVEMENT"
+                  kicker="Помощники"
                 />
                 <FestivePillToggle
+                  compact
                   checked={config.cl_auto_aled}
                   label="Auto Aled"
                   onToggle={(e) => {
@@ -1334,12 +1341,15 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={4}
+                  compact
                   festive={festive}
-                  accent={accent}
-                  label="Auto Aled bind"
+                  label="Бинд Auto Aled"
                   boundKey={keyOf(4)}
+                  onBind={onBind}
                 />
                 <FestivePillToggle
+                  compact
                   checked={config.cl_pixel_walk}
                   label="PixelWalk"
                   onToggle={(e) => {
@@ -1348,34 +1358,40 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={2}
+                  compact
                   festive={festive}
-                  accent={accent}
-                  label="PixelWalk bind"
+                  label="Бинд PixelWalk"
                   boundKey={keyOf(2)}
+                  onBind={onBind}
                 />
                 <SectionTitle
                   festive={festive}
                   accent={accent}
-                  title="Trajectory preview"
-                  badge="PREVIEW"
+                  title="Предпросмотр траектории"
+                  kicker="Линии"
                 />
                 <FestivePillToggle
+                  compact
                   checked={config.cl_hz_trajectory}
-                  label="Show run and jump path"
+                  label="Путь бега и прыжка"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate('cl_hz_trajectory', !config.cl_hz_trajectory);
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={6}
+                  compact
                   festive={festive}
-                  accent={accent}
-                  label="Movement path bind"
+                  label="Бинд траектории движения"
                   boundKey={keyOf(6)}
+                  onBind={onBind}
                 />
                 <FestivePillToggle
+                  compact
                   checked={config.cl_hz_grenade_trajectory}
-                  label="Show grenade path"
+                  label="Траектория гранаты"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate(
@@ -1385,31 +1401,32 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={7}
+                  compact
                   festive={festive}
-                  accent={accent}
-                  label="Grenade path bind"
+                  label="Бинд траектории гранаты"
                   boundKey={keyOf(7)}
+                  onBind={onBind}
                 />
                 <NoteCard
                   festive={festive}
-                  accent={accent}
-                  text="Null Movement, Balancebot and Auto Pseudofly are not implemented in this build."
+                  text="Null Movement, Balancebot и Auto Pseudofly не реализованы в этой сборке."
                 />
               </>
             )}
 
             {tab === 4 && (
-              <div className="flex flex-col gap-[1.5px]">
+              <div className="flex flex-col gap-[2px]">
                 <SectionTitle
                   festive={festive}
                   accent={accent}
-                  title="Visuals"
-                  badge="OVERLAY"
+                  title="Визуалы"
+                  kicker="Оверлей"
                 />
                 <FestivePillToggle
                   compact
                   checked={config.cl_s1ndrom_visual_outline}
-                  label="Neon player outlines"
+                  label="Неоновая обводка игроков"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate(
@@ -1419,16 +1436,17 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={12}
                   compact
                   festive={festive}
-                  accent={accent}
-                  label="Outline bind"
+                  label="Бинд обводки"
                   boundKey={keyOf(12)}
+                  onBind={onBind}
                 />
                 <FestivePillToggle
                   compact
                   checked={config.cl_s1ndrom_visual_halo}
-                  label="Pulsing halo"
+                  label="Пульсирующее свечение"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate(
@@ -1438,16 +1456,17 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={13}
                   compact
                   festive={festive}
-                  accent={accent}
-                  label="Halo bind"
+                  label="Бинд свечения"
                   boundKey={keyOf(13)}
+                  onBind={onBind}
                 />
                 <FestivePillToggle
                   compact
                   checked={config.cl_s1ndrom_visual_tracers}
-                  label="Tracer lines"
+                  label="Линии-трейсеры"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate(
@@ -1457,16 +1476,17 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={14}
                   compact
                   festive={festive}
-                  accent={accent}
-                  label="Tracer bind"
+                  label="Бинд трейсеров"
                   boundKey={keyOf(14)}
+                  onBind={onBind}
                 />
                 <FestivePillToggle
                   compact
                   checked={config.cl_s1ndrom_visual_freeze_tiles}
-                  label="Freeze tile outlines"
+                  label="Обводка тайлов freeze"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate(
@@ -1476,16 +1496,17 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={15}
                   compact
                   festive={festive}
-                  accent={accent}
-                  label="Freeze tile bind"
+                  label="Бинд тайлов freeze"
                   boundKey={keyOf(15)}
+                  onBind={onBind}
                 />
                 <FestivePillToggle
                   compact
                   checked={config.cl_s1ndrom_visual_deep_freeze_tiles}
-                  label="Deep freeze tile outlines"
+                  label="Обводка deep freeze"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate(
@@ -1495,16 +1516,17 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={16}
                   compact
                   festive={festive}
-                  accent={accent}
-                  label="Deep freeze bind"
+                  label="Бинд deep freeze"
                   boundKey={keyOf(16)}
+                  onBind={onBind}
                 />
                 <FestivePillToggle
                   compact
                   checked={config.cl_s1ndrom_visual_teleport_tiles}
-                  label="Teleport tile outlines"
+                  label="Обводка телепортов"
                   onToggle={(e) => {
                     triggerSparkle(e);
                     onUpdate(
@@ -1514,11 +1536,12 @@ function InGameV3Panel({
                   }}
                 />
                 <DdnetNativeBindRow
+                  index={17}
                   compact
                   festive={festive}
-                  accent={accent}
-                  label="Teleport bind"
+                  label="Бинд телепортов"
                   boundKey={keyOf(17)}
+                  onBind={onBind}
                 />
               </div>
             )}
@@ -1529,22 +1552,18 @@ function InGameV3Panel({
                   festive={festive}
                   accent={accent}
                   title="Fly Helper"
-                  badge="VISUAL ONLY"
+                  kicker="Только визуал"
                 />
                 {festive ? (
-                  <div className="relative flex h-[112px] items-center gap-[18px] rounded-[8px] bg-[#0a1a2c]/62 px-[24px]">
-                    <span
-                      className="absolute bottom-[10px] left-0 top-[10px] w-[3px] rounded-full"
-                      style={{ backgroundColor: accent }}
-                    />
+                  <div className="flex min-h-[104px] items-center gap-[16px] rounded-[8px] border border-[#bae0ff]/14 bg-[#0a1a2c]/65 px-[20px] py-[16px]">
                     <div
-                      className="relative flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full"
+                      className="relative flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full"
                       style={{
                         backgroundColor: hexToRgba(accent, 0.16),
-                        boxShadow: `0 0 28px ${hexToRgba(accent, 0.28)}`,
+                        boxShadow: `0 0 24px ${hexToRgba(accent, 0.24)}`,
                       }}
                     >
-                      <svg viewBox="0 0 32 32" className="h-[30px] w-[30px]">
+                      <svg viewBox="0 0 32 32" className="h-[26px] w-[26px]">
                         <path
                           d="M16 1L19.4 12.6L31 16L19.4 19.4L16 31L12.6 19.4L1 16L12.6 12.6Z"
                           fill={accent}
@@ -1555,22 +1574,20 @@ function InGameV3Panel({
                         />
                       </svg>
                     </div>
-                    <div className="flex min-w-0 flex-col gap-[5px]">
-                      <span className="text-[14px] font-medium leading-tight text-[#ffd56b]">
-                        Trajectory preview only
+                    <div className="flex min-w-0 flex-col gap-[4px]">
+                      <span className="text-[13.5px] font-semibold leading-tight text-[#ffd56b]">
+                        Только предпросмотр траектории
                       </span>
-                      <p className="text-[11.8px] leading-[1.42] text-[#d6ebff]/90">
-                        Fly Helper automation is not implemented. The trajectory
-                        preview is visual only and does not generate movement
-                        input.
+                      <p className="text-[11.5px] leading-[1.45] text-[#cfe5fb]/92">
+                        Автоматизация Fly Helper не включена. Линия траектории
+                        носит только визуальный характер и не отправляет ввод.
                       </p>
                     </div>
                   </div>
                 ) : (
                   <NoteCard
                     festive={false}
-                    accent={accent}
-                    text="Fly Helper automation is not implemented. The trajectory preview is visual only and does not generate movement input."
+                    text="Автоматизация Fly Helper не включена. Линия траектории носит только визуальный характер и не отправляет ввод."
                   />
                 )}
               </>
@@ -1582,30 +1599,30 @@ function InGameV3Panel({
                   festive={festive}
                   accent={accent}
                   title="Дамми"
-                  badge="HAMMER"
+                  kicker="Молоток"
                 />
                 <SliderRow
                   festive={festive}
                   accent={accent}
-                  label="Dummy hammer interval"
+                  label="Интервал молотка дамми"
                   value={config.cl_s1ndrom_dummy_hammer_interval}
                   min={1}
                   max={25}
-                  unit=" ticks"
+                  unit=" тик."
                   onChange={(v) =>
                     onUpdate('cl_s1ndrom_dummy_hammer_interval', v)
                   }
                 />
                 <DdnetNativeBindRow
+                  index={5}
                   festive={festive}
-                  accent={accent}
-                  label="Dummy fast hammer bind"
+                  label="Бинд быстрого молотка"
                   boundKey={keyOf(5)}
+                  onBind={onBind}
                 />
                 <NoteCard
                   festive={festive}
-                  accent={accent}
-                  text="The assigned key is manual; the game server still enforces its hammer hit cooldown."
+                  text="Клавиша работает вручную; сервер сам ограничивает задержку ударов молотком."
                 />
               </>
             )}
@@ -1616,9 +1633,10 @@ function InGameV3Panel({
                   festive={festive}
                   accent={accent}
                   title="Новогодняя тема для DDNet"
-                  badge="ALL MENUS"
+                  kicker="Все меню"
                 />
                 <FestivePillToggle
+                  compact
                   checked={config.cl_hz_festive}
                   label="Новогодний фон и гирлянда HZ"
                   onToggle={(e) => {
@@ -1627,6 +1645,7 @@ function InGameV3Panel({
                   }}
                 />
                 <FestivePillToggle
+                  compact
                   checked={config.cl_hz_festive_global}
                   label="Тема для всего DDNet (все кнопки)"
                   onToggle={(e) => {
@@ -1641,7 +1660,7 @@ function InGameV3Panel({
                   festive={festive}
                   accent={accent}
                   title="Палитра оформления"
-                  badge="PALETTE"
+                  kicker="4 стиля"
                 />
                 <div className="grid grid-cols-2 gap-[6px] py-[2px]">
                   {GLOBAL_PALETTES.map((pal) => {
@@ -1658,38 +1677,35 @@ function InGameV3Panel({
                           festive
                             ? {
                                 backgroundColor: selected
-                                  ? hexToRgba(pal.primary, 0.56)
+                                  ? hexToRgba(pal.primary, 0.58)
                                   : hexToRgba(pal.idle, 0.9),
                                 borderColor: selected
                                   ? hexToRgba(pal.accent, 0.92)
                                   : 'rgba(158, 199, 242, 0.18)',
                                 boxShadow: selected
-                                  ? `0 0 14px ${hexToRgba(pal.primary, 0.42)}`
+                                  ? `0 0 12px ${hexToRgba(pal.primary, 0.4)}`
                                   : undefined,
                               }
                             : undefined
                         }
-                        className={`festive-btn flex h-[34px] items-center gap-[8px] rounded-[6px] border px-[9px] text-left transition-all cursor-pointer ${
+                        className={`festive-btn flex h-[32px] items-center gap-[8px] rounded-[6px] border px-[9px] text-left transition-all cursor-pointer ${
                           !festive
                             ? selected
                               ? 'border-white/70 bg-white/20 text-white'
                               : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10'
                             : selected
-                            ? 'text-[#fffaf0] font-medium'
-                            : 'text-[#e0effc]/92 hover:brightness-115'
+                            ? 'font-semibold text-[#fffaf0]'
+                            : 'font-medium text-[#e0effc]/92 hover:brightness-115'
                         }`}
                       >
                         <span
-                          className="h-[12px] w-[12px] shrink-0 rounded-full border-[1.5px]"
+                          className="h-[11px] w-[11px] shrink-0 rounded-full border-[1.5px]"
                           style={{
                             backgroundColor: pal.primary,
                             borderColor: pal.accent,
-                            boxShadow: selected
-                              ? `0 0 8px ${hexToRgba(pal.accent, 0.7)}`
-                              : undefined,
                           }}
                         />
-                        <span className="truncate text-[12px] leading-none">
+                        <span className="truncate text-[11.5px] leading-none">
                           {pal.name}
                         </span>
                       </button>
@@ -1697,6 +1713,7 @@ function InGameV3Panel({
                   })}
                 </div>
                 <FestivePillToggle
+                  compact
                   checked={config.cl_hz_festive_topbar}
                   label="Верхнее и боковое меню DDNet"
                   onToggle={(e) => {
@@ -1708,6 +1725,7 @@ function InGameV3Panel({
                   }}
                 />
                 <FestivePillToggle
+                  compact
                   checked={config.cl_hz_festive_snow}
                   label="Снежные шапки на активных кнопках"
                   onToggle={(e) => {
@@ -1716,6 +1734,7 @@ function InGameV3Panel({
                   }}
                 />
                 <FestivePillToggle
+                  compact
                   checked={config.cl_hz_festive_glow}
                   label="Светящиеся рамки и блики"
                   onToggle={(e) => {
@@ -1735,8 +1754,7 @@ function InGameV3Panel({
                 />
                 <NoteCard
                   festive={festive}
-                  accent={accent}
-                  text="Меняет стиль всех кнопок, вкладок, чекбоксов и панелей в настройках, браузере и паузе всего DDNet."
+                  text="Меняет стиль кнопок, вкладок, чекбоксов и панелей в настройках, браузере и паузе DDNet."
                 />
               </>
             )}
@@ -1790,13 +1808,13 @@ function DdnetGlobalFestiveChrome({ config }: { config: S1ndromConfig }) {
       {TOP_NAV_TABS.map((t) => (
         <div
           key={t.label}
-          className="absolute flex items-center justify-center rounded-[5px] border font-medium text-[#eef6ff]"
+          className="absolute flex items-center justify-center overflow-hidden whitespace-nowrap rounded-[5px] border px-1 font-medium text-[#eef6ff]"
           style={{
             left: pctX(t.x1),
             top: pctY(15),
             width: pctW(t.x2 - t.x1),
             height: pctH(28),
-            fontSize: 'clamp(9px, 1.38vw, 13.5px)',
+            fontSize: 'clamp(9px, 1.05vw, 13px)',
             backgroundColor: hexToRgba(pal.idle, 0.97),
             borderColor: idleBorder,
           }}
@@ -1852,13 +1870,13 @@ function DdnetGlobalFestiveChrome({ config }: { config: S1ndromConfig }) {
       {RIGHT_SIDEBAR_BUTTONS.map((btn) => (
         <div
           key={btn.label}
-          className="absolute flex items-center justify-center rounded-[6px] border font-medium leading-none"
+          className="absolute flex items-center justify-center overflow-hidden whitespace-nowrap rounded-[6px] border px-1 font-medium leading-none"
           style={{
             left: pctX(822),
             top: pctY(btn.y1),
             width: pctW(151),
             height: pctH(btn.y2 - btn.y1),
-            fontSize: 'clamp(9.5px, 1.42vw, 14px)',
+            fontSize: 'clamp(9px, 1.1vw, 13.5px)',
             color: btn.active ? '#fffaf0' : '#e8f3ff',
             background: btn.active
               ? `linear-gradient(180deg, ${hexToRgba(pal.primary, 0.72 + 0.26 * k)} 0%, ${hexToRgba(pal.primary, 0.58 + 0.34 * k)} 100%)`
@@ -1873,12 +1891,6 @@ function DdnetGlobalFestiveChrome({ config }: { config: S1ndromConfig }) {
           {btn.active && config.cl_hz_festive_snow && (
             <span className="absolute -top-[2px] left-[12%] right-[12%] h-[3px] rounded-full bg-[#f2f9ff]/94 shadow-[0_0_4px_rgba(255,255,255,0.55)]" />
           )}
-          {btn.active && config.cl_hz_festive_glow && (
-            <span
-              className="absolute bottom-[20%] left-[2.5px] top-[20%] w-[2.5px] rounded-full"
-              style={{ backgroundColor: pal.accent }}
-            />
-          )}
           {btn.label}
         </div>
       ))}
@@ -1890,32 +1902,34 @@ export function DdnetGamePreview({
   config,
   binds,
   onUpdate,
+  onBind,
 }: {
   config: S1ndromConfig;
   binds: KeyBindsMap;
   onUpdate: <K extends keyof S1ndromConfig>(k: K, v: S1ndromConfig[K]) => void;
+  onBind: (index: number, key: string | null) => void;
 }) {
   const [mode, setMode] = useState<PreviewMode>('after');
   const [split, setSplit] = useState(50);
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-2.5">
-      <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-lg border border-[#ffd56b]/30 bg-[#061321]/85 px-2.5 py-1.5 backdrop-blur-md">
+    <div className="flex h-full w-full flex-col items-center justify-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-1 rounded-lg border border-[#ffd56b]/24 bg-[#061321]/82 p-1 backdrop-blur-md">
         {(
           [
-            ['after', 'После (v5 — тема для всего DDNet)'],
+            ['after', 'После · Новогодняя тема'],
             ['compare', 'Сравнить До / После'],
-            ['before', 'До (v1 — твой скрин)'],
+            ['before', 'До · Оригинал'],
           ] as const
         ).map(([id, label]) => (
           <button
             key={id}
             type="button"
             onClick={() => setMode(id)}
-            className={`festive-btn rounded-md border px-2.5 py-1 text-[11.5px] font-medium cursor-pointer ${
+            className={`festive-btn whitespace-nowrap shrink-0 rounded-md border px-3 py-1 text-[11.5px] font-medium cursor-pointer ${
               mode === id
-                ? 'festive-btn-active border-[#ffd56b]/65 bg-[#b92436]/90 text-[#fff8e6]'
-                : 'border-[#bae0ff]/20 bg-[#0b1f33]/75 text-[#cfe4f7] hover:border-[#ffd56b]/45'
+                ? 'festive-btn-active border-[#ffd56b]/60 bg-[#b92436]/92 text-[#fff8e6]'
+                : 'border-transparent bg-transparent text-[#cfe4f7] hover:bg-[#0e263d]/70 hover:text-white'
             }`}
           >
             {label}
@@ -1923,10 +1937,11 @@ export function DdnetGamePreview({
         ))}
       </div>
 
-      <div className="relative aspect-[978/690] w-full max-w-[920px] max-h-[calc(100vh-185px)] overflow-hidden rounded-xl border border-[#ffd56b]/45 bg-[#040c14] shadow-[0_26px_70px_rgba(0,0,0,0.78)]">
+      <div className="relative aspect-[978/690] w-full max-w-[920px] max-h-[calc(100vh-165px)] overflow-hidden rounded-xl border border-[#ffd56b]/38 bg-[#040c14] shadow-[0_26px_70px_rgba(0,0,0,0.78)]">
         <img
           src="/assets/aistudio/image_a9150be9.png"
           alt="Реальный скриншот HZ вкладки в DDNet"
+          referrerPolicy="no-referrer"
           draggable={false}
           className="h-full w-full select-none object-fill"
         />
@@ -1954,6 +1969,7 @@ export function DdnetGamePreview({
                 config={config}
                 binds={binds}
                 onUpdate={onUpdate}
+                onBind={onBind}
               />
             </div>
           </div>
@@ -1969,11 +1985,11 @@ export function DdnetGamePreview({
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </div>
             </div>
-            <div className="pointer-events-none absolute left-3 top-2.5 z-30 rounded bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white/90">
-              До (v1)
+            <div className="pointer-events-none absolute left-3 top-2.5 z-30 rounded bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white/95">
+              До
             </div>
-            <div className="pointer-events-none absolute right-3 top-2.5 z-30 rounded bg-[#b92436]/90 px-2 py-0.5 text-[11px] font-semibold text-[#fff7e0]">
-              После (v5)
+            <div className="pointer-events-none absolute right-3 top-2.5 z-30 rounded bg-[#b92436]/92 px-2 py-0.5 text-[11px] font-semibold text-[#fff7e0]">
+              После
             </div>
             <input
               type="range"

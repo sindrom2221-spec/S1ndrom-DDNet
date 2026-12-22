@@ -188,32 +188,33 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
       <div className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-[#ffd56b]/35 bg-[#081523] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#bae0ff]/15 px-4 py-3">
-          <div>
-            <h2 className="text-[14.5px] font-bold text-[#fff7e0]">
-              Новогодний патч v5 для настоящего DDNet 20.3
+        <div className="flex items-center justify-between gap-4 border-b border-[#bae0ff]/14 px-5 py-3.5">
+          <div className="min-w-0">
+            <h2 className="text-[15.5px] font-semibold tracking-tight text-[#fff7e0]">
+              Новогодний патч для DDNet 20.3
             </h2>
-            <p className="text-[11.5px] text-[#b9d6ef]">
-              Нативный C++-код и праздничные текстуры <code className="font-mono text-[#ffd56b]">data/</code> под{' '}
-              <code className="font-mono text-[#ffd56b]">S1ndrom-DDNet</code> — размеры и координаты атласов сохранены 1 в 1.
+            <p className="mt-0.5 text-[12px] text-[#b9d6ef]">
+              Файлы под <code className="font-mono text-[#ffd56b]">S1ndrom-DDNet</code> и праздничные текстуры{' '}
+              <code className="font-mono text-[#ffd56b]">data/</code> с точным сохранением размеров атласов.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="festive-btn rounded-lg p-1.5 text-[#b9d6ef] hover:text-white cursor-pointer"
+            aria-label="Закрыть окно экспорта"
+            className="festive-btn shrink-0 rounded-lg border border-[#bae0ff]/15 bg-[#0d2238]/60 p-1.5 text-[#b9d6ef] hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 border-b border-[#bae0ff]/12 bg-[#06111c] px-4 py-2">
+        <div className="flex flex-wrap gap-1.5 border-b border-[#bae0ff]/12 bg-[#06111c] px-5 py-2.5">
           {(
             [
-              ['cpp', '1. menus_settings_hz_festive.cpp'],
-              ['ps1', '2. apply-hz-festive.ps1'],
-              ['bat', '3. build-ddnet-festive.bat'],
-              ['yml', '4. Шаг в workflow'],
+              ['cpp', '1. Код меню (.cpp)'],
+              ['ps1', '2. Скрипт (.ps1)'],
+              ['bat', '3. Сборка (.bat)'],
+              ['yml', '4. Workflow (.yml)'],
               ['data', '5. Текстуры (data/)'],
             ] as const
           ).map(([id, label]) => (
@@ -224,10 +225,10 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
                 setTab(id);
                 setCopied(false);
               }}
-              className={`festive-btn rounded-md border px-2.5 py-1 text-[11.5px] cursor-pointer ${
+              className={`festive-btn whitespace-nowrap shrink-0 rounded-md border px-3 py-1.5 text-[11.5px] font-medium cursor-pointer ${
                 tab === id
-                  ? 'festive-btn-active border-[#ffd56b]/60 bg-[#b92436]/90 text-[#fff8e6]'
-                  : 'border-[#bae0ff]/20 bg-[#0b1f33]/70 text-[#cfe4f7]'
+                  ? 'festive-btn-active border-[#ffd56b]/60 bg-[#b92436]/92 text-[#fff8e6]'
+                  : 'border-[#bae0ff]/18 bg-[#0b1f33]/72 text-[#cfe4f7] hover:border-[#ffd56b]/40'
               }`}
             >
               {label}
@@ -235,34 +236,35 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
-        <div className="border-b border-[#bae0ff]/10 bg-[#05101a] px-4 py-1.5 font-mono text-[11px] text-[#ffd56b]/90">
+        <div className="border-b border-[#bae0ff]/10 bg-[#05101a] px-5 py-2 font-mono text-[11px] text-[#ffd56b]/90">
           {active
             ? `Путь: ${active.path}`
-            : 'Путь: распакуй папку data/ из ZIP в overlay/hz/data/ (для GitHub Actions) или прямо в DDNet/data/'}
+            : 'Распакуй папку data/ из ZIP в overlay/hz/data/ (для GitHub Actions) или прямо в папку DDNet/data/'}
         </div>
 
         {active ? (
-          <pre className="flex-1 overflow-auto bg-[#040c14] p-4 font-mono text-[11.5px] leading-relaxed text-[#d9ecff]">
+          <pre className="flex-1 overflow-auto bg-[#040c14] p-5 font-mono text-[11.5px] leading-relaxed text-[#d9ecff]">
             {active.content}
           </pre>
         ) : (
-          <div className="flex-1 overflow-auto bg-[#040c14] p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#ffd56b]/25 bg-[#0a1d30]/90 px-3 py-2.5">
+          <div className="flex-1 overflow-auto bg-[#040c14] p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#ffd56b]/25 bg-[#0a1d30]/90 px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <Package className="h-4 w-4 text-[#ffd56b]" />
+                <Package className="h-4 w-4 shrink-0 text-[#ffd56b]" />
                 <div className="text-[12px] text-[#e4f1fd]">
-                  <span className="font-semibold text-[#fff7e0]">22 файла DDNet</span> в одном архиве{' '}
-                  <code className="font-mono text-[#ffd56b]">s1ndrom-ddnet-festive-pack.zip</code> (папка{' '}
-                  <code className="font-mono text-[#7dd3fc]">data/</code>)
+                  <span className="font-semibold text-[#fff7e0] tabular-nums">22 файла</span> в архиве{' '}
+                  <code className="font-mono text-[#ffd56b]">s1ndrom-ddnet-festive-pack.zip</code>{' '}
+                  <span className="text-[#9bb7d1]">· внутри папка</span>{' '}
+                  <code className="font-mono text-[#7dd3fc]">data/</code>
                 </div>
               </div>
               <a
                 href={FESTIVE_PACK_URL}
                 download="s1ndrom-ddnet-festive-pack.zip"
-                className="festive-btn festive-btn-active inline-flex items-center gap-1.5 rounded-md border border-[#ffd56b]/60 bg-[#b92436] px-2.5 py-1 text-[11.5px] font-semibold text-[#fff7e0]"
+                className="festive-btn festive-btn-active inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 rounded-md border border-[#ffd56b]/60 bg-[#b92436] px-3 py-1.5 text-[11.5px] font-semibold text-[#fff7e0]"
               >
                 <Download className="h-3.5 w-3.5" />
-                Скачать ZIP
+                Скачать архив
               </a>
             </div>
 
@@ -270,46 +272,49 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
               {FESTIVE_TEXTURE_PAIRS.map((item) => (
                 <div
                   key={item.name}
-                  className="overflow-hidden rounded-lg border border-[#bae0ff]/15 bg-[#081626]"
+                  className="overflow-hidden rounded-lg border border-[#bae0ff]/14 bg-[#081626]"
                 >
-                  <div className="flex items-center justify-between border-b border-[#bae0ff]/10 px-2.5 py-1.5">
-                    <span className="font-mono text-[11px] font-semibold text-[#fff7e0]">{item.name}</span>
-                    <span className="font-mono text-[10px] text-[#7dd3fc]/80">{item.size}</span>
+                  <div className="flex items-center justify-between border-b border-[#bae0ff]/10 px-3 py-1.5">
+                    <span className="truncate font-mono text-[11px] font-semibold text-[#fff7e0]">
+                      {item.name}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#7dd3fc]/85">
+                      {item.size}
+                    </span>
                   </div>
                   <div className="grid grid-cols-2 gap-px bg-[#bae0ff]/10">
                     <div className="flex flex-col items-center bg-[#0c1d30] p-2">
-                      <span className="mb-1 text-[9.5px] uppercase tracking-wider text-[#9bb7d1]">До</span>
+                      <span className="mb-1 text-[10px] font-medium text-[#9bb7d1]">До</span>
                       <img
                         src={item.before}
                         alt={`${item.name} до`}
+                        referrerPolicy="no-referrer"
                         className="h-16 w-full object-contain"
                       />
                     </div>
                     <div className="flex flex-col items-center bg-[#10263d] p-2">
-                      <span className="mb-1 text-[9.5px] uppercase tracking-wider text-[#ffd56b]">После</span>
+                      <span className="mb-1 text-[10px] font-medium text-[#ffd56b]">После</span>
                       <img
                         src={item.after}
                         alt={`${item.name} после`}
+                        referrerPolicy="no-referrer"
                         className="h-16 w-full object-contain"
                       />
                     </div>
                   </div>
-                  <div className="px-2.5 py-1.5 text-[10.5px] text-[#b9d6ef]">{item.note}</div>
+                  <div className="px-3 py-2 text-[11px] leading-snug text-[#b9d6ef]">{item.note}</div>
                 </div>
               ))}
             </div>
 
-            <div className="mt-4 rounded-lg border border-[#bae0ff]/15 bg-[#071524] p-3">
-              <div className="mb-2 text-[11.5px] font-semibold text-[#fff7e0]">
+            <div className="mt-4 rounded-lg border border-[#bae0ff]/14 bg-[#071524] p-3.5">
+              <div className="mb-2 text-[12px] font-semibold text-[#fff7e0]">
                 Остальные файлы в архиве data/
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-[#b9d6ef]">
                 {FESTIVE_CONFIG_FILES.map((file) => (
-                  <div
-                    key={file.name}
-                    className="rounded border border-[#bae0ff]/15 bg-[#0b2036] px-2 py-1 text-[10.5px] text-[#cfe4f7]"
-                  >
-                    <code className="font-mono text-[#ffd56b]">{file.name}</code>{' '}
+                  <div key={file.name} className="flex items-center gap-1">
+                    <code className="font-mono text-[#ffd56b]">{file.name}</code>
                     <span className="text-[#9bb7d1]">— {file.note}</span>
                   </div>
                 ))}
@@ -318,10 +323,11 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#bae0ff]/15 px-4 py-3">
-          <span className="text-[11px] text-[#9ebbd4]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#bae0ff]/14 px-5 py-3">
+          <span className="text-[11.5px] text-[#9ebbd4]">
             В консоли DDNet:{' '}
-            <code className="font-mono text-[#ffd56b]">cl_hz_festive 1</code> и{' '}
+            <code className="font-mono text-[#ffd56b]">cl_hz_festive 1</code>
+            <span className="mx-1.5 text-[#5b7a96]">·</span>
             <code className="font-mono text-[#ffd56b]">cl_hz_festive_global 1</code>
           </span>
           <div className="flex items-center gap-2">
@@ -330,7 +336,7 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="festive-btn flex items-center gap-1.5 rounded-lg border border-[#bae0ff]/25 bg-[#0e263d] px-3 py-1.5 text-[12px] font-medium text-white cursor-pointer"
+                  className="festive-btn whitespace-nowrap shrink-0 flex items-center gap-1.5 rounded-lg border border-[#bae0ff]/24 bg-[#0e263d] px-3 py-1.5 text-[12px] font-medium text-white cursor-pointer"
                 >
                   {copied ? (
                     <Check className="h-3.5 w-3.5 text-[#34d399]" />
@@ -342,7 +348,7 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleDownload(active.filename, active.content)}
-                  className="festive-btn festive-btn-active flex items-center gap-1.5 rounded-lg border border-[#ffd56b]/60 bg-[#b92436] px-3 py-1.5 text-[12px] font-semibold text-[#fff7e0] cursor-pointer"
+                  className="festive-btn festive-btn-active whitespace-nowrap shrink-0 flex items-center gap-1.5 rounded-lg border border-[#ffd56b]/60 bg-[#b92436] px-3.5 py-1.5 text-[12px] font-semibold text-[#fff7e0] cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Скачать {active.filename}
@@ -352,7 +358,7 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
               <a
                 href={FESTIVE_PACK_URL}
                 download="s1ndrom-ddnet-festive-pack.zip"
-                className="festive-btn festive-btn-active flex items-center gap-1.5 rounded-lg border border-[#ffd56b]/60 bg-[#b92436] px-3 py-1.5 text-[12px] font-semibold text-[#fff7e0]"
+                className="festive-btn festive-btn-active whitespace-nowrap shrink-0 flex items-center gap-1.5 rounded-lg border border-[#ffd56b]/60 bg-[#b92436] px-3.5 py-1.5 text-[12px] font-semibold text-[#fff7e0]"
               >
                 <Download className="h-3.5 w-3.5" />
                 Скачать s1ndrom-ddnet-festive-pack.zip

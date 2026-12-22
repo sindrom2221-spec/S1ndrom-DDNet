@@ -41,16 +41,16 @@ if(-not (Test-Path $CppSrc)) {
 	$CppSrc = Join-Path $Base "overlay/hz/menus_settings_hz_festive.cpp"
 }
 Copy-Item $CppSrc (Join-Path $Root "src/game/client/components/menus_settings_hz.cpp") -Force
-Write-Host "[OK] Installed menus_settings_hz.cpp (New Year v5 with Theme tab)."
+Write-Host "[OK] Installed menus_settings_hz.cpp (New Year v6: all 8 repo tabs + Theme tab under Dummy)."
 
 # Global DDNet button/tab/checkbox theming inside src/game/client/components/menus.cpp
 $MenusPath = Join-Path $Root "src/game/client/components/menus.cpp"
 if(Test-Path $MenusPath) {
 	$Menus = [IO.File]::ReadAllText($MenusPath).Replace("`r`n", $NL)
-	$Marker = "S1NDROM_FESTIVE_GLOBAL_V5"
+	$Marker = "S1NDROM_FESTIVE_GLOBAL_V6"
 	if(-not $Menus.Contains($Marker)) {
 		$HelperCode = @'
-// S1NDROM_FESTIVE_GLOBAL_V5
+// S1NDROM_FESTIVE_GLOBAL_V6
 namespace
 {
 struct SS1GlobalPal
@@ -134,35 +134,9 @@ static inline void S1DrawGlobalButtonBg(CUIRect Rect, int Corners, float Roundin
 			}
 
 			$DrawPattern = 'pRect->Draw\([^;]+,\s*(?<corners>IGraphics::CORNER_[A-Z_|\s]+|Corners),\s*(?<round>[^),;]+)\);'
-			$Menus = Patch-FunctionDrawCall $Menus 'int\s+CMenus::DoButton_Menu\s*\(' $DrawPattern 'if(g_Config.m_ClHzFestiveGlobal != 0) S1DrawGlobalButtonBg(*pRect, __CORNERS__, __ROUND__, Ui()->MouseInside(pRect), Checked != 0, false); else __ORIG__' 'DoButton_Menu'
-$TabSignatureIndex = $Menus.IndexOf("int CMenus::DoButton_MenuTab(", [StringComparison]::Ordinal)
-if($TabSignatureIndex -lt 0) {
-	throw "Could not locate CMenus::DoButton_MenuTab in menus.cpp"
-}
-$TabBraceOpen = $Menus.IndexOf('{', $TabSignatureIndex)
-$TabDepth = 0
-$TabBraceClose = -1
-for($i = $TabBraceOpen; $i -lt $Menus.Length; $i++) {
-	$ch = $Menus[$i]
-	if($ch -eq '{') { $TabDepth++ }
-	elseif($ch -eq '}') {
-		$TabDepth--
-		if($TabDepth -eq 0) { $TabBraceClose = $i; break }
-	}
-}
-if($TabBraceClose -lt 0) {
-	throw "Could not find closing brace for CMenus::DoButton_MenuTab"
-}
-$TabBody = $Menus.Substring($TabBraceOpen, $TabBraceClose - $TabBraceOpen + 1)
-$TabAnchor = "if(Checked)"
-if(-not $TabBody.Contains($TabAnchor)) {
-	throw "Could not locate active tab drawing branch in DoButton_MenuTab"
-}
-$TabReplacement = "if(g_Config.m_ClHzFestiveGlobal != 0 && g_Config.m_ClHzFestiveTopbar != 0) { S1DrawGlobalButtonBg(Rect, Corners, EdgeRounding, MouseInside, Checked != 0, true); } else if(Checked)"
-$TabBody = $TabBody.Replace($TabAnchor, $TabReplacement)
-$Menus = $Menus.Substring(0, $TabBraceOpen) + $TabBody + $Menus.Substring($TabBraceClose + 1)
-Write-Host "[OK] Patched DoButton_MenuTab for global New Year theme."
-			$Menus = Patch-FunctionDrawCall $Menus 'int\s+CMenus::DoButton_CheckBox_Common\s*\(' 'Box\.Draw\([^;]+\);' 'if(g_Config.m_ClHzFestiveGlobal != 0) S1DrawGlobalButtonBg(Box, IGraphics::CORNER_ALL, 3.0f, Ui()->MouseInside(&Box), false, false); else __ORIG__' 'DoButton_CheckBox_Common'
+			$Menus = Patch-FunctionDrawCall $Menus 'int\s+CMenus::DoButton_Menu\s*\(' $DrawPattern '{ if(g_Config.m_ClHzFestiveGlobal != 0) { S1DrawGlobalButtonBg(*pRect, __CORNERS__, __ROUND__, Ui()->MouseInside(pRect), Checked != 0, false); } else { __ORIG__ } }' 'DoButton_Menu'
+			$Menus = Patch-FunctionDrawCall $Menus 'int\s+CMenus::DoButton_MenuTab\s*\(' $DrawPattern '{ if(g_Config.m_ClHzFestiveGlobal != 0 && g_Config.m_ClHzFestiveTopbar != 0) { S1DrawGlobalButtonBg(*pRect, __CORNERS__, __ROUND__, Ui()->MouseInside(pRect), Checked != 0, true); } else { __ORIG__ } }' 'DoButton_MenuTab'
+			$Menus = Patch-FunctionDrawCall $Menus 'int\s+CMenus::DoButton_CheckBox_Common\s*\(' 'Box\.Draw\([^;]+\);' '{ if(g_Config.m_ClHzFestiveGlobal != 0) { S1DrawGlobalButtonBg(Box, IGraphics::CORNER_ALL, 3.0f, Ui()->MouseInside(&Box), false, false); } else { __ORIG__ } }' 'DoButton_CheckBox_Common'
 
 			[IO.File]::WriteAllText($MenusPath, $Menus, [Text.UTF8Encoding]::new($false))
 		} else {
@@ -172,17 +146,15 @@ Write-Host "[OK] Patched DoButton_MenuTab for global New Year theme."
 		Write-Host "[SKIP] Global New Year theme already present in menus.cpp."
 	}
 }
-# Copy festive DDNet data/ textures and configs if present
+# Copy festive DDNet data/ textures and configs if present (skip root-only files & archives)
 $DataSrc = Join-Path $PSScriptRoot "data"
 if(-not (Test-Path $DataSrc)) {
 	$DataSrc = Join-Path $Base "overlay/hz/data"
 }
-if(-not (Test-Path $DataSrc)) {
-	$DataSrc = Join-Path $Base "public/ddnet-festive-data"
-}
 $DataDst = Join-Path $Root "data"
+$SkipNames = @("config_directory.bat", "license.txt", "storage.cfg")
 if((Test-Path $DataSrc) -and (Test-Path $DataDst)) {
-	$DataFiles = Get-ChildItem -Path $DataSrc -File | Where-Object { $_.Extension -ne ".zip" }
+	$DataFiles = Get-ChildItem -Path $DataSrc -File | Where-Object { $_.Extension -ne ".zip" -and ($SkipNames -notcontains $_.Name) }
 	foreach($F in $DataFiles) {
 		Copy-Item $F.FullName (Join-Path $DataDst $F.Name) -Force
 	}
@@ -190,4 +162,4 @@ if((Test-Path $DataSrc) -and (Test-Path $DataDst)) {
 } else {
 	Write-Host "[SKIP] No overlay/hz/data folder found — unpack s1ndrom-ddnet-festive-pack.zip there to bundle festive textures."
 }
-Write-Host "Applied New Year festive HZ theme v5 (cl_hz_festive + cl_hz_festive_global)."
+Write-Host "Applied New Year festive HZ theme v6 (cl_hz_festive + cl_hz_festive_global)."

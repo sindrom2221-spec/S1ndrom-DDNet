@@ -1,12 +1,14 @@
-/* HZ settings — New Year Winter Edition v5 for DDNet 20.3 (S1ndrom overlay).
+/* HZ settings — New Year Winter Edition v6 for DDNet 20.3 (S1ndrom overlay).
  * Uses only verified native DDNet graphics/UI APIs (IGraphics, CUIRect, ColorRGBA).
- * Toggleable via cl_hz_festive (HZ panel) and cl_hz_festive_global (ALL DDNet menus).
+ * Preserves 100% of overlay/hz/menus_settings_hz.cpp features, config vars and binds (0..19),
+ * plus adds the Festive Theme tab right under Dummy (cl_hz_festive + cl_hz_festive_global).
  *
- * v5 highlights:
- * - NEW 8th "Theme" tab under "Dummy" to configure the global New Year theme for ALL DDNet buttons, tabs & checkboxes
- * - 4 selectable festive palettes (Ruby & Gold, Ice Aurora, Emerald Pine, Violet Frost)
- * - Snow caps, glowing borders, top bar / sidebar toggle & intensity slider
- * - Signature accent color + badge for every tab, wider 138px sidebar, frosted notes, compact Visuals & Fly Helper card
+ * v6 highlights:
+ * - Preserves all 8 repo tabs: Прицел, Защита от фриза, TAS, Движение, Внешний вид, Траектории, Дамми, ПВП-тренировка
+ * - Adds 9th "Тема" tab directly under "Дамми" (index 7) to theme ALL DDNet buttons, tabs & checkboxes
+ * - Preserves m_ClHookAimFovTheme, m_ClHzAvoidLookahead (1..20), binds 18/19 (pause/step),
+ *   m_ClHzTrajectoryTicks, m_ClHzShotgunLaser, m_ClHzTrajectoryWidth, and PvP practice controls
+ * - 4 selectable festive palettes (Рубин и золото, Ледяная аврора, Изумрудная ель, Фиалковый мороз)
  */
 #include "menus.h"
 
@@ -31,7 +33,6 @@ namespace
 const ColorRGBA s_BgMidnight(0.024f, 0.059f, 0.106f, 0.90f);
 const ColorRGBA s_TabIdle(0.047f, 0.125f, 0.212f, 0.72f);
 const ColorRGBA s_TabHover(0.090f, 0.220f, 0.345f, 0.86f);
-const ColorRGBA s_TabActive(0.82f, 0.17f, 0.27f, 0.95f);
 const ColorRGBA s_RowBg(0.055f, 0.137f, 0.227f, 0.44f);
 const ColorRGBA s_RowHover(0.105f, 0.245f, 0.380f, 0.58f);
 const ColorRGBA s_Gold(1.0f, 0.835f, 0.42f, 1.0f);
@@ -45,16 +46,17 @@ const ColorRGBA s_PineLight(0.114f, 0.447f, 0.302f, 0.94f);
 const ColorRGBA s_WarmWindow(1.0f, 0.78f, 0.32f, 1.0f);
 const ColorRGBA s_NoteBg(0.039f, 0.102f, 0.173f, 0.62f);
 
-// Signature festive accent color per HZ tab (Aim, Avoid, TAS, Misc, Visuals, Fly Helper, Dummy, Theme)
-const ColorRGBA s_aTabAccents[8] = {
-	ColorRGBA(1.0f, 0.30f, 0.42f, 1.0f),  // Aim — ruby crimson
-	ColorRGBA(0.34f, 0.78f, 1.0f, 1.0f),  // Avoid — frost cyan
-	ColorRGBA(1.0f, 0.84f, 0.42f, 1.0f),  // TAS — royal gold
-	ColorRGBA(0.12f, 0.83f, 0.59f, 1.0f), // Misc — emerald mint
-	ColorRGBA(0.65f, 0.55f, 0.98f, 1.0f), // Visuals — aurora violet
-	ColorRGBA(0.50f, 0.84f, 1.0f, 1.0f),  // Fly Helper — ice blue
-	ColorRGBA(1.0f, 0.54f, 0.36f, 1.0f),  // Dummy — candy coral
-	ColorRGBA(1.0f, 0.84f, 0.42f, 1.0f),  // Theme — global festive gold (overridden by selected palette)
+// Signature festive accent color per HZ tab (0..8)
+const ColorRGBA s_aTabAccents[9] = {
+	ColorRGBA(1.0f, 0.30f, 0.42f, 1.0f),  // 0 Прицел — ruby crimson
+	ColorRGBA(0.34f, 0.78f, 1.0f, 1.0f),  // 1 Защита от фриза — frost cyan
+	ColorRGBA(1.0f, 0.84f, 0.42f, 1.0f),  // 2 TAS — royal gold
+	ColorRGBA(0.12f, 0.83f, 0.59f, 1.0f), // 3 Движение — emerald mint
+	ColorRGBA(0.65f, 0.55f, 0.98f, 1.0f), // 4 Внешний вид — aurora violet
+	ColorRGBA(0.50f, 0.84f, 1.0f, 1.0f),  // 5 Траектории — ice blue
+	ColorRGBA(1.0f, 0.54f, 0.36f, 1.0f),  // 6 Дамми — candy coral
+	ColorRGBA(1.0f, 0.84f, 0.42f, 1.0f),  // 7 Тема — festive gold (overridden by selected palette)
+	ColorRGBA(0.95f, 0.90f, 0.72f, 1.0f), // 8 ПВП-тренировка — warm champagne
 };
 
 struct SFestiveGlobalPalette
@@ -67,10 +69,10 @@ struct SFestiveGlobalPalette
 };
 
 const SFestiveGlobalPalette s_aGlobalPalettes[4] = {
-	{"Ruby & Gold", ColorRGBA(0.82f, 0.17f, 0.27f, 1.0f), ColorRGBA(1.00f, 0.84f, 0.42f, 1.0f), ColorRGBA(0.07f, 0.15f, 0.23f, 0.90f), ColorRGBA(0.14f, 0.22f, 0.31f, 0.94f)},
-	{"Ice Aurora", ColorRGBA(0.14f, 0.56f, 0.84f, 1.0f), ColorRGBA(0.49f, 0.91f, 1.00f, 1.0f), ColorRGBA(0.05f, 0.14f, 0.22f, 0.90f), ColorRGBA(0.09f, 0.24f, 0.36f, 0.94f)},
-	{"Emerald Pine", ColorRGBA(0.06f, 0.62f, 0.43f, 1.0f), ColorRGBA(1.00f, 0.84f, 0.42f, 1.0f), ColorRGBA(0.05f, 0.16f, 0.14f, 0.90f), ColorRGBA(0.09f, 0.27f, 0.23f, 0.94f)},
-	{"Violet Frost", ColorRGBA(0.49f, 0.32f, 0.90f, 1.0f), ColorRGBA(0.92f, 0.70f, 1.00f, 1.0f), ColorRGBA(0.11f, 0.08f, 0.20f, 0.90f), ColorRGBA(0.18f, 0.14f, 0.33f, 0.94f)},
+	{"Рубин и золото", ColorRGBA(0.82f, 0.17f, 0.27f, 1.0f), ColorRGBA(1.00f, 0.84f, 0.42f, 1.0f), ColorRGBA(0.07f, 0.15f, 0.23f, 0.90f), ColorRGBA(0.14f, 0.22f, 0.31f, 0.94f)},
+	{"Ледяная аврора", ColorRGBA(0.14f, 0.56f, 0.84f, 1.0f), ColorRGBA(0.49f, 0.91f, 1.00f, 1.0f), ColorRGBA(0.05f, 0.14f, 0.22f, 0.90f), ColorRGBA(0.09f, 0.24f, 0.36f, 0.94f)},
+	{"Изумрудная ель", ColorRGBA(0.06f, 0.62f, 0.43f, 1.0f), ColorRGBA(1.00f, 0.84f, 0.42f, 1.0f), ColorRGBA(0.05f, 0.16f, 0.14f, 0.90f), ColorRGBA(0.09f, 0.27f, 0.23f, 0.94f)},
+	{"Фиалковый мороз", ColorRGBA(0.49f, 0.32f, 0.90f, 1.0f), ColorRGBA(0.92f, 0.70f, 1.00f, 1.0f), ColorRGBA(0.11f, 0.08f, 0.20f, 0.90f), ColorRGBA(0.18f, 0.14f, 0.33f, 0.94f)},
 };
 
 struct SSparkle
@@ -256,7 +258,7 @@ void DrawFestiveToggle(IGraphics *pGfx, CUi *pUi, int *pValue, const char *pLabe
 	}
 
 	CUIRect TextRect = {Track.x + Track.w + 9.0f, Row.y, std::max(0.0f, Row.w - (Track.w + 18.0f)), Row.h};
-	pUi->DoLabel(&TextRect, Localize(pLabel), 12.8f, TEXTALIGN_ML);
+	pUi->DoLabel(&TextRect, Localize(pLabel), 12.2f, TEXTALIGN_ML);
 }
 
 void DrawVelvetBow(IGraphics *pGfx, vec2 Center)
@@ -375,11 +377,9 @@ void DrawMiniChristmasTree(IGraphics *pGfx, vec2 BaseCenter, float Scale, double
 
 void DrawCozyCabin(IGraphics *pGfx, vec2 BaseRight, float Scale, double Time)
 {
-	// Tiny cozy winter cabin perched on the bottom-right snow bank
 	const float CW = 48.0f * Scale;
 	const float CH = 26.0f * Scale;
 	CUIRect Body = {BaseRight.x - CW, BaseRight.y - CH, CW, CH};
-	// Chimney + rising smoke puffs
 	CUIRect Chimney = {Body.x + CW * 0.68f, Body.y - 16.0f * Scale, 7.0f * Scale, 12.0f * Scale};
 	Chimney.Draw(ColorRGBA(0.28f, 0.19f, 0.16f, 0.92f), IGraphics::CORNER_ALL, 1.0f);
 	for(int i = 0; i < 4; ++i)
@@ -392,7 +392,6 @@ void DrawCozyCabin(IGraphics *pGfx, vec2 BaseRight, float Scale, double Time)
 
 	Body.Draw(ColorRGBA(0.22f, 0.14f, 0.11f, 0.94f), IGraphics::CORNER_ALL, 2.0f);
 
-	// Pitched snow-covered roof
 	pGfx->TextureClear();
 	pGfx->QuadsBegin();
 	pGfx->SetColor(ColorRGBA(0.16f, 0.10f, 0.08f, 0.96f));
@@ -403,12 +402,10 @@ void DrawCozyCabin(IGraphics *pGfx, vec2 BaseRight, float Scale, double Time)
 	pGfx->QuadsDrawFreeform(&SnowRoof, 1);
 	pGfx->QuadsEnd();
 
-	// Flickering warm amber window
 	const float Flicker = 0.82f + 0.18f * std::sin((float)Time * 5.2f) * std::cos((float)Time * 3.1f);
 	CUIRect Win = {Body.x + CW * 0.22f, Body.y + 8.0f * Scale, 12.0f * Scale, 10.0f * Scale};
 	DrawSoftGlow(pGfx, vec2(Win.x + Win.w * 0.5f, Win.y + Win.h * 0.5f), 20.0f * Scale, 16.0f * Scale, s_WarmWindow.WithAlpha(0.28f * Flicker), 6, 12);
 	Win.Draw(s_WarmWindow.WithAlpha(Flicker), IGraphics::CORNER_ALL, 1.5f);
-	// Door
 	CUIRect Door = {Body.x + CW * 0.60f, Body.y + 10.0f * Scale, 10.0f * Scale, 16.0f * Scale};
 	Door.Draw(ColorRGBA(0.36f, 0.20f, 0.12f, 0.96f), IGraphics::CORNER_ALL, 1.0f);
 }
@@ -421,7 +418,7 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 	DrawSoftGlow(pGfx, vec2(Bounds.x + Bounds.w * 0.74f - Shift, Bounds.y + Bounds.h * 0.20f), Bounds.w * 0.38f, Bounds.h * 0.25f, ColorRGBA(0.30f, 0.58f, 0.98f, 0.13f), 14, 22);
 	DrawSoftGlow(pGfx, vec2(Bounds.x + Bounds.w * 0.52f, Bounds.y + Bounds.h * 0.58f), Bounds.w * 0.42f, Bounds.h * 0.30f, ColorRGBA(1.0f, 0.84f, 0.42f, 0.06f), 12, 20);
 
-	// 2. Periodic diagonal shooting star comet across the upper aurora sky
+	// 2. Periodic diagonal shooting star comet
 	const float Cycle = std::fmod((float)Time, 6.5f);
 	if(Cycle < 1.15f)
 	{
@@ -439,7 +436,7 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 		DrawStar4(pGfx, Head, 4.0f, ColorRGBA(1.0f, 0.98f, 0.90f, Alpha));
 	}
 
-	// 3. Two-depth rolling snowy horizon hills along the bottom
+	// 3. Rolling snowy horizon hills along bottom
 	constexpr int HillSegs = 32;
 	pGfx->TextureClear();
 	pGfx->QuadsBegin();
@@ -471,12 +468,12 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 	}
 	pGfx->QuadsEnd();
 
-	// 4. Cozy winter scene: hero tree under sidebar + glowing cabin & pine on right hill
+	// 4. Winter trees & cabin along the bottom horizon
 	if(Bounds.h >= 340.0f)
 	{
-		DrawMiniChristmasTree(pGfx, vec2(Bounds.x + 68.0f, Bounds.y + Bounds.h - 14.0f), 0.96f, Time, true);
-		DrawCozyCabin(pGfx, vec2(Bounds.x + Bounds.w - 22.0f, Bounds.y + Bounds.h - 12.0f), 0.78f, Time);
-		DrawMiniChristmasTree(pGfx, vec2(Bounds.x + Bounds.w - 76.0f, Bounds.y + Bounds.h - 14.0f), 0.56f, Time + 1.1, false);
+		DrawMiniChristmasTree(pGfx, vec2(Bounds.x + 74.0f, Bounds.y + Bounds.h - 14.0f), 0.78f, Time, true);
+		DrawCozyCabin(pGfx, vec2(Bounds.x + Bounds.w - 22.0f, Bounds.y + Bounds.h - 12.0f), 0.76f, Time);
+		DrawMiniChristmasTree(pGfx, vec2(Bounds.x + Bounds.w - 76.0f, Bounds.y + Bounds.h - 14.0f), 0.54f, Time + 1.1, false);
 	}
 
 	// 5. Two-depth parallax wind-reactive snowfall + twinkling 4-point ice stars
@@ -504,7 +501,7 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 		}
 	}
 
-	// 6. Lush evergreen pine garland with fanning twigs & red holly berries
+	// 6. Lush evergreen pine garland with fanning twigs & holly berries
 	constexpr int Swags = 3;
 	const float Inset = 8.0f;
 	const float GW = Bounds.w - Inset * 2.0f;
@@ -545,7 +542,6 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 	}
 	pGfx->LinesEnd();
 
-	// Little red holly berry clusters along the garland
 	for(int i = 0; i < 6; ++i)
 	{
 		const vec2 BP = WirePt(((float)i + 0.5f) / 6.0f) + vec2(0.0f, 2.0f);
@@ -572,7 +568,7 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 	}
 	pGfx->QuadsEnd();
 
-	// 8. Continuous seamless snow drift cap along top edge
+	// 8. Continuous snow drift cap along top edge
 	constexpr int SnowSegs = 44;
 	pGfx->TextureClear();
 	pGfx->QuadsBegin();
@@ -609,13 +605,13 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 	DrawVelvetBow(pGfx, WirePt(1.0f / 3.0f) + vec2(0.0f, 1.5f));
 	DrawVelvetBow(pGfx, WirePt(2.0f / 3.0f) + vec2(0.0f, 1.5f));
 
-	// 11. Three hanging corner baubles cleanly above the header row
+	// 11. Three hanging corner baubles
 	const float Sway = std::sin((float)Time * 1.45f) * 2.2f;
 	DrawBauble(pGfx, vec2(Bounds.x + 18.0f, Bounds.y + 8.0f), 17.0f, 6.2f, Sway, s_Red);
 	DrawBauble(pGfx, vec2(Bounds.x + Bounds.w - 18.0f, Bounds.y + 8.0f), 17.0f, 6.2f, -Sway, s_Gold);
 	DrawBauble(pGfx, vec2(Bounds.x + Bounds.w - 40.0f, Bounds.y + 10.0f), 11.0f, 4.8f, Sway * 0.8f, s_Emerald);
 
-	// 12. Delicate golden filigree corners at bottom-left & bottom-right
+	// 12. Golden filigree corners
 	pGfx->TextureClear();
 	pGfx->LinesBegin();
 	pGfx->SetColor(s_Gold.WithAlpha(0.62f));
@@ -636,9 +632,19 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 void CMenus::RenderSettingsHZ(CUIRect MainView)
 {
 	static int s_SelectedTab = 0;
-	static CButtonContainer s_aTabs[8];
+	static CButtonContainer s_aTabs[9];
 	static CButtonContainer s_aPaletteBtns[4];
-	static const char *apTabs[] = {"Aim", "Avoid", "TAS", "Misc", "Visuals", "Fly Helper", "Dummy", "Theme"};
+	static const char *apTabs[9] = {
+		"Прицел",
+		"Защита от фриза",
+		"TAS",
+		"Движение",
+		"Внешний вид",
+		"Траектории",
+		"Дамми",
+		"Тема",
+		"ПВП-тренировка",
+	};
 
 	const bool Festive = g_Config.m_ClHzFestive != 0;
 	const int PaletteIdx = std::clamp(g_Config.m_ClHzFestivePalette, 0, 3);
@@ -659,7 +665,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	MainView.HSplitTop(32.0f, &Row, &MainView);
 	{
 		CUIRect TitleRect, ToggleRect;
-		Row.VSplitRight(156.0f, &TitleRect, &ToggleRect);
+		Row.VSplitRight(182.0f, &TitleRect, &ToggleRect);
 		if(Festive)
 		{
 			DrawStar4(Graphics(), vec2(TitleRect.x + 8.0f, TitleRect.y + TitleRect.h * 0.5f), 5.2f, s_Gold.WithAlpha(0.92f));
@@ -670,33 +676,28 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			Ui()->DoLabel(&HzText, Localize("HZ"), 20.0f, TEXTALIGN_ML);
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-			// Live New Year countdown pill badge
-			CUIRect Pill = {BadgeRect.x + 6.0f, BadgeRect.y + 6.0f, 128.0f, 20.0f};
-			Pill.Draw(ColorRGBA(0.75f, 0.16f, 0.26f, 0.36f), IGraphics::CORNER_ALL, 10.0f);
-			CUIRect PillIn = Pill;
-			PillIn.Margin(1.0f, &PillIn);
-			PillIn.Draw(ColorRGBA(0.06f, 0.15f, 0.25f, 0.80f), IGraphics::CORNER_ALL, 9.0f);
-			char aBuf[48];
+			char aBuf[64];
 			const int Days = DaysUntilNewYear();
 			if(Days > 0)
-				std::snprintf(aBuf, sizeof(aBuf), "NEW YEAR: %dd", Days);
+				std::snprintf(aBuf, sizeof(aBuf), "До Нового года: %d дн.", Days);
 			else
-				std::snprintf(aBuf, sizeof(aBuf), "HAPPY NEW YEAR!");
-			TextRender()->TextColor(s_Gold.WithAlpha(0.95f));
-			Ui()->DoLabel(&Pill, aBuf, 10.5f, TEXTALIGN_MC);
+				std::snprintf(aBuf, sizeof(aBuf), "С Новым годом!");
+			TextRender()->TextColor(s_Gold.WithAlpha(0.92f));
+			Ui()->DoLabel(&BadgeRect, aBuf, 11.2f, TEXTALIGN_ML);
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-			DrawFestiveToggle(Graphics(), Ui(), &g_Config.m_ClHzFestive, "Festive theme", ToggleRect, Now, false);
+			DrawFestiveToggle(Graphics(), Ui(), &g_Config.m_ClHzFestive, "Новогодняя тема", ToggleRect, Now, false);
 		}
 		else
 		{
 			Ui()->DoLabel(&TitleRect, Localize("HZ"), 20.0f, TEXTALIGN_ML);
-			if(DoButton_CheckBox(&g_Config.m_ClHzFestive, Localize("Festive theme"), g_Config.m_ClHzFestive, &ToggleRect))
+			if(DoButton_CheckBox(&g_Config.m_ClHzFestive, Localize("Новогодняя тема"), g_Config.m_ClHzFestive, &ToggleRect))
 				g_Config.m_ClHzFestive ^= 1;
 		}
 	}
 
-	const ColorRGBA Accent = (s_SelectedTab == 7) ? GlobalPal.m_Accent : s_aTabAccents[std::clamp(s_SelectedTab, 0, 7)];
+	const int SafeTab = std::clamp(s_SelectedTab, 0, 8);
+	const ColorRGBA Accent = (SafeTab == 7) ? GlobalPal.m_Accent : s_aTabAccents[SafeTab];
 
 	if(Festive)
 	{
@@ -706,16 +707,16 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	}
 
 	MainView.HSplitTop(8.0f, nullptr, &MainView);
-	MainView.VSplitLeft(138.0f, &Sidebar, &Content);
-	Content.VSplitLeft(16.0f, nullptr, &Content);
+	MainView.VSplitLeft(156.0f, &Sidebar, &Content);
+	Content.VSplitLeft(14.0f, nullptr, &Content);
 	Content.HSplitTop(2.0f, nullptr, &Content);
 
-	for(int i = 0; i < 8; ++i)
+	for(int i = 0; i < 9; ++i)
 	{
-		Sidebar.HSplitTop(33.0f, &Tab, &Sidebar);
+		Sidebar.HSplitTop(30.0f, &Tab, &Sidebar);
 		if(Festive)
 		{
-			const bool Active = s_SelectedTab == i;
+			const bool Active = SafeTab == i;
 			const bool Hovered = Ui()->MouseInside(&Tab);
 			const ColorRGBA TabCol = (i == 7) ? GlobalPal.m_Primary : s_aTabAccents[i];
 			if(Hovered && !Active)
@@ -723,22 +724,21 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			if(Active)
 			{
 				DrawSoftGlow(Graphics(), vec2(Tab.x + Tab.w * 0.5f, Tab.y + Tab.h * 0.5f), Tab.w * 0.56f, Tab.h * 0.85f, TabCol.WithAlpha(0.24f), 6, 14);
-				Tab.Draw(TabCol.WithAlpha(0.82f), IGraphics::CORNER_ALL, 7.0f);
+				Tab.Draw(TabCol.WithAlpha(0.82f), IGraphics::CORNER_ALL, 6.0f);
 				CUIRect Inner = Tab;
 				Inner.Margin(1.0f, &Inner);
-				Inner.Draw(ColorRGBA(TabCol.r * 0.42f + 0.06f, TabCol.g * 0.28f + 0.05f, TabCol.b * 0.34f + 0.08f, 0.94f), IGraphics::CORNER_ALL, 6.0f);
-				CUIRect Bar = {Tab.x + 3.0f, Tab.y + 8.0f, 3.0f, Tab.h - 16.0f};
+				Inner.Draw(ColorRGBA(TabCol.r * 0.42f + 0.06f, TabCol.g * 0.28f + 0.05f, TabCol.b * 0.34f + 0.08f, 0.94f), IGraphics::CORNER_ALL, 5.0f);
+				CUIRect Bar = {Tab.x + 3.0f, Tab.y + 7.0f, 3.0f, Tab.h - 14.0f};
 				Bar.Draw(TabCol, IGraphics::CORNER_ALL, 1.5f);
-				// Delicate snow puff resting on top of the active tab
-				CUIRect Puff = {Tab.x + 14.0f, Tab.y - 2.0f, Tab.w - 28.0f, 3.5f};
-				Puff.Draw(s_Snow.WithAlpha(0.88f), IGraphics::CORNER_ALL, 1.8f);
+				CUIRect Puff = {Tab.x + 14.0f, Tab.y - 2.0f, Tab.w - 28.0f, 3.2f};
+				Puff.Draw(s_Snow.WithAlpha(0.88f), IGraphics::CORNER_ALL, 1.6f);
 			}
 			else
 			{
 				Tab.Draw(Hovered ? s_TabHover : s_TabIdle, IGraphics::CORNER_ALL, 6.0f);
 				if(Hovered)
 				{
-					CUIRect Hint = {Tab.x + 3.0f, Tab.y + 10.0f, 2.5f, Tab.h - 20.0f};
+					CUIRect Hint = {Tab.x + 3.0f, Tab.y + 9.0f, 2.5f, Tab.h - 18.0f};
 					Hint.Draw(TabCol.WithAlpha(0.65f), IGraphics::CORNER_ALL, 1.2f);
 				}
 			}
@@ -753,19 +753,19 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			LabelRect.VSplitLeft(8.0f, nullptr, &LabelRect);
 			LabelRect.VSplitRight(6.0f, &LabelRect, nullptr);
 			TextRender()->TextColor(Active ? ColorRGBA(1.0f, 0.98f, 0.93f, 1.0f) : ColorRGBA(0.88f, 0.94f, 1.0f, 0.92f));
-			Ui()->DoLabel(&LabelRect, Localize(apTabs[i]), 12.6f, TEXTALIGN_MC);
+			Ui()->DoLabel(&LabelRect, Localize(apTabs[i]), 11.8f, TEXTALIGN_MC);
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		}
 		else
 		{
-			if(DoButton_MenuTab(&s_aTabs[i], Localize(apTabs[i]), s_SelectedTab == i, &Tab, IGraphics::CORNER_ALL))
+			if(DoButton_MenuTab(&s_aTabs[i], Localize(apTabs[i]), SafeTab == i, &Tab, IGraphics::CORNER_ALL))
 				s_SelectedTab = i;
 		}
-		Sidebar.HSplitTop(5.0f, nullptr, &Sidebar);
+		Sidebar.HSplitTop(4.0f, nullptr, &Sidebar);
 	}
 
-	const bool Compact = (s_SelectedTab == 4);
-	const float CheckH = Compact ? 24.0f : 28.0f;
+	const bool Compact = (SafeTab == 4 || SafeTab == 2 || SafeTab == 5);
+	const float CheckH = Compact ? 24.0f : 27.0f;
 	const float CheckGap = Compact ? 2.0f : 3.0f;
 
 	auto Check = [&](int *pValue, const char *pLabel) {
@@ -782,7 +782,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		}
 	};
 
-	auto Note = [&](const char *pText, float Height = 42.0f) {
+	auto Note = [&](const char *pText, float Height = 44.0f) {
 		Content.HSplitTop(3.0f, nullptr, &Content);
 		Content.HSplitTop(Height, &Row, &Content);
 		if(Festive)
@@ -793,48 +793,36 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			CUIRect Inner = Row;
 			Inner.VSplitLeft(12.0f, nullptr, &Inner);
 			Inner.VSplitRight(10.0f, &Inner, nullptr);
-			Inner.HMargin(6.0f, &Inner);
+			Inner.HMargin(5.0f, &Inner);
 			TextRender()->TextColor(ColorRGBA(0.84f, 0.92f, 1.0f, 0.90f));
-			Ui()->DoLabel(&Inner, Localize(pText), 11.4f, TEXTALIGN_ML);
+			Ui()->DoLabel(&Inner, Localize(pText), 11.0f, TEXTALIGN_ML);
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 		}
 		else
 		{
-			Ui()->DoLabel(&Row, Localize(pText), 12.2f, TEXTALIGN_TL);
+			Ui()->DoLabel(&Row, Localize(pText), 11.8f, TEXTALIGN_TL);
 		}
 		Content.HSplitTop(4.0f, nullptr, &Content);
 	};
 
-	auto Section = [&](const char *pText, const char *pBadge) {
-		Content.HSplitTop(27.0f, &Row, &Content);
+	auto Section = [&](const char *pText) {
+		Content.HSplitTop(25.0f, &Row, &Content);
 		if(Festive)
 		{
 			CUIRect Bar = {Row.x, Row.y + 5.0f, 3.5f, Row.h - 10.0f};
 			Bar.Draw(Accent, IGraphics::CORNER_ALL, 1.5f);
 			Row.VSplitLeft(10.0f, nullptr, &Row);
-			CUIRect TitleR, BadgeR;
-			Row.VSplitRight(88.0f, &TitleR, &BadgeR);
 			TextRender()->TextColor(Accent);
-			Ui()->DoLabel(&TitleR, Localize(pText), 14.5f, TEXTALIGN_ML);
-			if(pBadge && pBadge[0])
-			{
-				CUIRect Pill = {BadgeR.x, BadgeR.y + 5.0f, BadgeR.w, 17.0f};
-				Pill.Draw(Accent.WithAlpha(0.22f), IGraphics::CORNER_ALL, 8.5f);
-				CUIRect PillIn = Pill;
-				PillIn.Margin(1.0f, &PillIn);
-				PillIn.Draw(ColorRGBA(0.05f, 0.12f, 0.21f, 0.85f), IGraphics::CORNER_ALL, 7.5f);
-				TextRender()->TextColor(Accent.WithAlpha(0.95f));
-				Ui()->DoLabel(&Pill, pBadge, 9.8f, TEXTALIGN_MC);
-			}
+			Ui()->DoLabel(&Row, Localize(pText), 14.0f, TEXTALIGN_ML);
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 			CUIRect Rule;
 			Content.HSplitTop(1.0f, &Rule, &Content);
-			Rule.Draw(Accent.WithAlpha(0.20f), 0, 0.0f);
+			Rule.Draw(Accent.WithAlpha(0.22f), 0, 0.0f);
 			Content.HSplitTop(4.0f, nullptr, &Content);
 		}
 		else
 		{
-			Ui()->DoLabel(&Row, Localize(pText), 15.0f, TEXTALIGN_ML);
+			Ui()->DoLabel(&Row, Localize(pText), 14.5f, TEXTALIGN_ML);
 		}
 	};
 
@@ -842,7 +830,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		if(Festive)
 		{
 			const float BH = Compact ? 24.0f : 26.0f;
-			CUIRect Back = {Content.x - 6.0f, Content.y, Content.w + 6.0f, BH};
+			CUIRect Back = {Content.x - 4.0f, Content.y, Content.w + 4.0f, BH};
 			Back.Draw(s_RowBg, IGraphics::CORNER_ALL, 5.0f);
 			CUIRect Edge = {Back.x, Back.y + 5.0f, 2.5f, std::max(4.0f, BH - 10.0f)};
 			Edge.Draw(Accent.WithAlpha(0.68f), IGraphics::CORNER_ALL, 1.2f);
@@ -853,16 +841,16 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	};
 
 	auto FestiveSlider = [&](int *pValue, const char *pLabel, int Min, int Max, const char *pUnit) {
-		Content.HSplitTop(30.0f, &Row, &Content);
+		Content.HSplitTop(29.0f, &Row, &Content);
 		if(Festive)
 			Row.Draw(s_RowBg, IGraphics::CORNER_ALL, 5.0f);
-		Row.VSplitLeft(192.0f, &Label, &Control);
+		Row.VSplitLeft(204.0f, &Label, &Control);
 		if(Festive)
 		{
 			Label.VSplitLeft(10.0f, nullptr, &Label);
 			Control.VSplitRight(6.0f, &Control, nullptr);
 		}
-		Ui()->DoLabel(&Label, Localize(pLabel), 12.6f, TEXTALIGN_ML);
+		Ui()->DoLabel(&Label, Localize(pLabel), 12.0f, TEXTALIGN_ML);
 		if(Festive)
 		{
 			const float Pct = Max > Min ? std::clamp((float)(*pValue - Min) / (float)(Max - Min), 0.0f, 1.0f) : 0.0f;
@@ -877,8 +865,8 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			TopGlint.Draw(ColorRGBA(1.0f, 1.0f, 1.0f, 0.22f), IGraphics::CORNER_ALL, 4.0f);
 			DrawFestiveShimmer(Graphics(), Fill, Now, 0.22f);
 			const vec2 Thumb(Fill.x + Fill.w - 4.0f, Track.y + Track.h * 0.5f);
-			DrawCircle(Graphics(), Thumb, 6.2f, Accent, 12);
-			DrawCircle(Graphics(), Thumb, 4.0f, s_Snow, 10);
+			DrawCircle(Graphics(), Thumb, 6.0f, Accent, 12);
+			DrawCircle(Graphics(), Thumb, 3.8f, s_Snow, 10);
 		}
 		Ui()->DoScrollbarOption(pValue, pValue, &Control, "", Min, Max,
 			&CUi::ms_LinearScrollbarScale, CUi::SCROLLBAR_OPTION_NOCLAMPVALUE, pUnit);
@@ -886,106 +874,90 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			Content.HSplitTop(3.0f, nullptr, &Content);
 	};
 
-	switch(s_SelectedTab)
+	switch(SafeTab)
 	{
 	case 0:
-		Section("Hook Aim", "AIM");
-		Check(&g_Config.m_ClHookAim, "Enable Hook Aim");
-		Check(&g_Config.m_ClHookAimShowFov, "Show FOV");
-		FestiveSlider(&g_Config.m_ClHookAimFov, "FOV angle", 5, 180, "°");
-		Bind(0, "Hook Aim bind", "toggle cl_hook_aim");
-		Bind(1, "FOV display bind", "toggle cl_hook_aim_show_fov");
-		Note("The FOV is a visual overlay. Hook Aim still checks line of sight and only adjusts aim while hook is held.", 46.0f);
+		Section("Наведение крюка");
+		Check(&g_Config.m_ClHookAim, "Включить наведение крюка");
+		Check(&g_Config.m_ClHookAimShowFov, "Показывать сектор обзора");
+		FestiveSlider(&g_Config.m_ClHookAimFov, "Угол сектора", 5, 180, "°");
+		FestiveSlider(&g_Config.m_ClHookAimFovTheme, "Тема FOV (0–3)", 0, 3, "");
+		Note("Цвета FOV: 0 — голубой, 1 — новогодний, 2 — янтарный, 3 — фиолетовый.", 34.0f);
+		Bind(0, "Клавиша наведения крюка", "toggle cl_hook_aim");
+		Bind(1, "Клавиша сектора обзора", "toggle cl_hook_aim_show_fov");
+		Note("Яркий сектор рисуется поверх карты. Наведение проверяет препятствия и действует только при удержании кнопки крюка.", 44.0f);
 		break;
 	case 1:
-		Section("Avoid Freeze", "FREEZE");
-		Check(&g_Config.m_ClAvoidFreeze, "Avoid Freeze");
-		Bind(3, "Avoid Freeze bind", "toggle cl_avoid_freeze");
-		FestiveSlider(&g_Config.m_ClHzAvoidLookahead, "Reaction window", 1, 8, Localize("ticks"));
-		Note("The predictor uses local DDNet physics. Teleports, impulses and server corrections can change the result.", 46.0f);
+		Section("Защита от фриза");
+		Check(&g_Config.m_ClAvoidFreeze, "Включить защиту от фриза");
+		Bind(3, "Клавиша защиты от фриза", "toggle cl_avoid_freeze");
+		FestiveSlider(&g_Config.m_ClHzAvoidLookahead, "Запас реакции", 1, 20, Localize("тиков"));
+		Note("Прогноз сравнивает движение, остановку и разворот до 20 тиков вперёд. Телепорты и коррекции сервера могут изменить результат.", 48.0f);
 		break;
 	case 2:
-		Section("TAS — test mode", "TEST");
-		Check(&g_Config.m_ClHzTestMode, "Enable private test mode");
-		Bind(8, "Test mode bind", "toggle cl_hz_test_mode");
-		Note("Use only on your own or an authorized test server. This switch cannot verify server ownership.", 38.0f);
-		Section("TAS controls", "REC / PLAY");
-		Bind(9, "Start recording", "hz_tas_record");
-		Bind(10, "Play recording", "hz_tas_play");
-		Bind(11, "Stop TAS", "hz_tas_stop");
-		Note("Recording holds up to 60 seconds of input in memory. Commands: hz_tas_record, hz_tas_play, hz_tas_stop.", 40.0f);
+		Section("TAS — режим тестирования");
+		Check(&g_Config.m_ClHzTestMode, "Включить режим тестирования");
+		Bind(8, "Клавиша режима тестирования", "toggle cl_hz_test_mode");
+		Note(g_Config.m_ClHzTestMode ? "РЕЖИМ ТЕСТИРОВАНИЯ ВКЛЮЧЁН: используйте только на сервере, где администратор разрешил это." : "Режим тестирования выключен. Для воспроизведения TAS его нужно включить вручную на разрешённом сервере.", 38.0f);
+		Section("Управление TAS");
+		Bind(9, "Начать запись", "hz_tas_record");
+		Bind(10, "Воспроизвести запись", "hz_tas_play");
+		Bind(11, "Остановить TAS", "hz_tas_stop");
+		Bind(18, "Пауза / продолжить", "hz_tas_pause");
+		Bind(19, "Шаг на один кадр", "hz_tas_step");
+		Note("Запись хранится в памяти до 60 секунд. Пауза останавливает отправку ввода, шаг отправляет следующий кадр.", 38.0f);
 		break;
 	case 3:
-		Section("Movement", "MOVEMENT");
-		Check(&g_Config.m_ClAutoAled, "Auto Aled");
-		Bind(4, "Auto Aled bind", "toggle cl_auto_aled");
-		Check(&g_Config.m_ClPixelWalk, "PixelWalk");
-		Bind(2, "PixelWalk bind", "toggle cl_pixel_walk");
-		Section("Trajectory preview", "PREVIEW");
-		Check(&g_Config.m_ClHzTrajectory, "Show run and jump path");
-		Bind(6, "Movement path bind", "toggle cl_hz_trajectory");
-		Check(&g_Config.m_ClHzGrenadeTrajectory, "Show grenade path");
-		Bind(7, "Grenade path bind", "toggle cl_hz_grenade_trajectory");
-		Note("Null Movement, Balancebot and Auto Pseudofly are not implemented in this build.", 38.0f);
+		Section("Помощники движения");
+		Check(&g_Config.m_ClAutoAled, "Автоудар молотом");
+		Bind(4, "Клавиша автоудара", "toggle cl_auto_aled");
+		Check(&g_Config.m_ClPixelWalk, "Точное движение по пикселям");
+		Bind(2, "Клавиша точного движения", "toggle cl_pixel_walk");
+		Note("Автоудар отправляет команду молота; применяйте его только там, где правила сервера это разрешают.", 40.0f);
+		Section("Встречные нажатия");
+		Note("DDNet сам отменяет движение, если одновременно удерживаются клавиши влево и вправо.", 38.0f);
 		break;
 	case 4:
-		Section("Visuals", "OVERLAY");
-		Check(&g_Config.m_ClS1ndromVisualOutline, "Neon player outlines");
-		Bind(12, "Outline bind", "toggle cl_s1ndrom_visual_outline");
-		Check(&g_Config.m_ClS1ndromVisualHalo, "Pulsing halo");
-		Bind(13, "Halo bind", "toggle cl_s1ndrom_visual_halo");
-		Check(&g_Config.m_ClS1ndromVisualTracers, "Tracer lines");
-		Bind(14, "Tracer bind", "toggle cl_s1ndrom_visual_tracers");
-		Check(&g_Config.m_ClS1ndromVisualFreezeTiles, "Freeze tile outlines");
-		Bind(15, "Freeze tile bind", "toggle cl_s1ndrom_visual_freeze_tiles");
-		Check(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Deep freeze tile outlines");
-		Bind(16, "Deep freeze bind", "toggle cl_s1ndrom_visual_deep_freeze_tiles");
-		Check(&g_Config.m_ClS1ndromVisualTeleportTiles, "Teleport tile outlines");
-		Bind(17, "Teleport bind", "toggle cl_s1ndrom_visual_teleport_tiles");
+		Section("Внешний вид");
+		Check(&g_Config.m_ClS1ndromVisualOutline, "Контуры игроков");
+		Bind(12, "Клавиша контуров", "toggle cl_s1ndrom_visual_outline");
+		Check(&g_Config.m_ClS1ndromVisualHalo, "Пульсирующее свечение");
+		Bind(13, "Клавиша свечения", "toggle cl_s1ndrom_visual_halo");
+		Check(&g_Config.m_ClS1ndromVisualTracers, "Следы игроков");
+		Bind(14, "Клавиша следов", "toggle cl_s1ndrom_visual_tracers");
+		Check(&g_Config.m_ClS1ndromVisualFreezeTiles, "Подсветка фриза");
+		Bind(15, "Клавиша подсветки фриза", "toggle cl_s1ndrom_visual_freeze_tiles");
+		Check(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Подсветка глубокого фриза");
+		Bind(16, "Клавиша глубокого фриза", "toggle cl_s1ndrom_visual_deep_freeze_tiles");
+		Check(&g_Config.m_ClS1ndromVisualTeleportTiles, "Подсветка телепортов");
+		Bind(17, "Клавиша подсветки телепортов", "toggle cl_s1ndrom_visual_teleport_tiles");
 		break;
 	case 5:
-		Section("Fly Helper", "VISUAL ONLY");
-		if(Festive)
-		{
-			CUIRect Card;
-			Content.HSplitTop(112.0f, &Card, &Content);
-			Card.Draw(s_NoteBg, IGraphics::CORNER_ALL, 8.0f);
-			CUIRect Edge = {Card.x, Card.y + 10.0f, 3.0f, Card.h - 20.0f};
-			Edge.Draw(Accent, IGraphics::CORNER_ALL, 1.5f);
-			const vec2 Emblem(Card.x + 50.0f, Card.y + Card.h * 0.5f);
-			DrawSoftGlow(Graphics(), Emblem, 32.0f, 32.0f, Accent.WithAlpha(0.20f), 6, 14);
-			DrawCircle(Graphics(), Emblem, 22.0f, Accent.WithAlpha(0.16f), 16);
-			DrawStar4(Graphics(), Emblem, 14.0f, Accent);
-			DrawStar4(Graphics(), Emblem, 7.0f, s_Snow);
-			CUIRect TextCol = {Card.x + 92.0f, Card.y + 18.0f, std::max(40.0f, Card.w - 108.0f), Card.h - 36.0f};
-			CUIRect Head, Body;
-			TextCol.HSplitTop(24.0f, &Head, &Body);
-			TextRender()->TextColor(s_Gold);
-			Ui()->DoLabel(&Head, Localize("Trajectory preview only"), 14.0f, TEXTALIGN_ML);
-			TextRender()->TextColor(ColorRGBA(0.84f, 0.92f, 1.0f, 0.90f));
-			Ui()->DoLabel(&Body, Localize("Fly Helper automation is not implemented. The trajectory preview is visual only and does not generate movement input."), 11.8f, TEXTALIGN_TL);
-			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
-		}
-		else
-		{
-			Note("Fly Helper automation is not implemented. The trajectory preview is visual only and does not generate movement input.", 48.0f);
-		}
+		Section("Траектория движения");
+		Check(&g_Config.m_ClHzTrajectory, "Показывать путь бега и прыжка");
+		Bind(6, "Клавиша траектории движения", "toggle cl_hz_trajectory");
+		FestiveSlider(&g_Config.m_ClHzTrajectoryTicks, "Длина прогноза движения", 16, 150, Localize("тиков"));
+		Check(&g_Config.m_ClHzGrenadeTrajectory, "Показывать путь гранаты");
+		Bind(7, "Клавиша траектории гранаты", "toggle cl_hz_grenade_trajectory");
+		Check(&g_Config.m_ClHzShotgunLaser, "Рикошеты лазера дробовика (DDNet)");
+		FestiveSlider(&g_Config.m_ClHzTrajectoryWidth, "Толщина траекторий", 1, 8, Localize("пикс."));
+		Note("Линии используют локальную физику и коллизии карты, не меняют ввод и не гарантируют результат на сервере.", 42.0f);
 		break;
 	case 6:
-		Section("Dummy", "HAMMER");
-		FestiveSlider(&g_Config.m_ClS1ndromDummyHammerInterval, "Dummy hammer interval", 1, 25, Localize("ticks"));
-		Bind(5, "Dummy fast hammer bind", "+toggle cl_dummy_hammer 1 0");
-		Note("The assigned key is manual; the game server still enforces its hammer hit cooldown.", 44.0f);
+		Section("Дамми");
+		FestiveSlider(&g_Config.m_ClS1ndromDummyHammerInterval, "Интервал удара молота дамми", 1, 25, Localize("тиков"));
+		Bind(5, "Клавиша быстрого молота дамми", "+toggle cl_dummy_hammer 1 0");
+		Note("Назначенная клавиша работает вручную; сервер сохраняет задержку между ударами молота.", 44.0f);
 		break;
 	case 7:
-		Section("Global DDNet theme", "ALL MENUS");
-		Check(&g_Config.m_ClHzFestive, "Festive HZ background & garland");
-		Check(&g_Config.m_ClHzFestiveGlobal, "Apply New Year theme to ALL DDNet");
-		Section("Theme style", "PALETTE");
+		Section("Глобальная новогодняя тема");
+		Check(&g_Config.m_ClHzFestive, "Гирлянда, снег и сцена во вкладке HZ");
+		Check(&g_Config.m_ClHzFestiveGlobal, "Применять тему ко всему DDNet");
+		Section("Палитра оформления");
 		for(int RowIdx = 0; RowIdx < 2; ++RowIdx)
 		{
 			CUIRect PalRow, LeftCard, RightCard;
-			Content.HSplitTop(34.0f, &PalRow, &Content);
+			Content.HSplitTop(32.0f, &PalRow, &Content);
 			PalRow.VSplitMid(&LeftCard, &RightCard, 8.0f);
 			CUIRect aCards[2] = {LeftCard, RightCard};
 			for(int ColIdx = 0; ColIdx < 2; ++ColIdx)
@@ -1011,13 +983,13 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 					Inner.Draw(Selected ? Pal.m_Primary.WithAlpha(0.65f) : (Hovered ? Pal.m_Hover : Pal.m_Idle), IGraphics::CORNER_ALL, 5.0f);
 					if(Selected || Hovered)
 						DrawFestiveShimmer(Graphics(), Inner, Now, Selected ? 0.10f : 0.08f);
-					DrawCircle(Graphics(), vec2(Card.x + 15.0f, Card.y + Card.h * 0.5f), 6.2f, Pal.m_Accent.WithAlpha(0.92f), 12);
-					DrawCircle(Graphics(), vec2(Card.x + 15.0f, Card.y + Card.h * 0.5f), 4.6f, Pal.m_Primary, 12);
+					DrawCircle(Graphics(), vec2(Card.x + 15.0f, Card.y + Card.h * 0.5f), 6.0f, Pal.m_Accent.WithAlpha(0.92f), 12);
+					DrawCircle(Graphics(), vec2(Card.x + 15.0f, Card.y + Card.h * 0.5f), 4.4f, Pal.m_Primary, 12);
 					CUIRect NameR = Card;
 					NameR.VSplitLeft(28.0f, nullptr, &NameR);
 					NameR.VSplitRight(8.0f, &NameR, nullptr);
 					TextRender()->TextColor(Selected ? ColorRGBA(1.0f, 0.98f, 0.93f, 1.0f) : ColorRGBA(0.88f, 0.94f, 1.0f, 0.92f));
-					Ui()->DoLabel(&NameR, Localize(Pal.m_pName), 12.2f, TEXTALIGN_ML);
+					Ui()->DoLabel(&NameR, Localize(Pal.m_pName), 11.6f, TEXTALIGN_ML);
 					TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 				}
 				else
@@ -1033,11 +1005,18 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			}
 			Content.HSplitTop(5.0f, nullptr, &Content);
 		}
-		Check(&g_Config.m_ClHzFestiveTopbar, "Top bar & settings sidebar");
-		Check(&g_Config.m_ClHzFestiveSnow, "Snow caps on active buttons");
-		Check(&g_Config.m_ClHzFestiveGlow, "Glowing borders & hover shimmer");
-		FestiveSlider(&g_Config.m_ClHzFestiveIntensity, "Color intensity", 30, 100, "%");
-		Note("Themes all DDNet buttons, tabs, checkboxes and navigation bars across Settings, Browser and In-Game menus.", 42.0f);
+		Check(&g_Config.m_ClHzFestiveTopbar, "Верхняя панель и боковое меню");
+		Check(&g_Config.m_ClHzFestiveSnow, "Снежные шапки на активных кнопках");
+		Check(&g_Config.m_ClHzFestiveGlow, "Светящиеся рамки и блики при наведении");
+		FestiveSlider(&g_Config.m_ClHzFestiveIntensity, "Насыщенность темы", 30, 100, "%");
+		Note("Меняет кнопки, вкладки, чекбоксы и панели во всех окнах DDNet: Настройки, Браузер серверов и меню игры.", 42.0f);
+		break;
+	case 8:
+		Section("Ручная ПВП-тренировка");
+		Check(&g_Config.m_ClHzPvpPractice, "Включить тренировочные подсказки");
+		Check(&g_Config.m_ClHzPvpDistance, "Показывать расстояние до ближайшего игрока");
+		Check(&g_Config.m_ClHzPvpHookLine, "Показывать направление и дальность крюка");
+		Note("Тренировка только показывает дистанцию и направление крюка; прицел и ввод остаются ручными.", 44.0f);
 		break;
 	}
 
