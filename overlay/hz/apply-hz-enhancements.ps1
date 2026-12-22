@@ -23,11 +23,17 @@ $NewSettings = @(
 	@{ Name = "ClHzGrenadeTrajectory"; Line = 'MACRO_CONFIG_INT(ClHzGrenadeTrajectory, cl_hz_grenade_trajectory, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted grenade trajectory")' },
 	@{ Name = "ClHzTrajectoryWidth"; Line = 'MACRO_CONFIG_INT(ClHzTrajectoryWidth, cl_hz_trajectory_width, 3, 1, 8, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Width of HZ trajectory lines in pixels")' },
 	@{ Name = "ClHzShotgunLaser"; Line = 'MACRO_CONFIG_INT(ClHzShotgunLaser, cl_hz_shotgun_laser, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show predicted ricocheting shotgun laser in DDNet mode")' },
-	@{ Name = "ClHookAimFovTheme"; Line = 'MACRO_CONFIG_INT(ClHookAimFovTheme, cl_hook_aim_fov_theme, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV sector color theme: cyan, winter, amber, violet")' },
+	@{ Name = "ClHookAimFovTheme"; Line = 'MACRO_CONFIG_INT(ClHookAimFovTheme, cl_hook_aim_fov_theme, 0, 0, 5, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV sector palette: cyan, ruby, amber, violet, emerald, ice")' },
+	@{ Name = "ClHookAimFovThickness"; Line = 'MACRO_CONFIG_INT(ClHookAimFovThickness, cl_hook_aim_fov_thickness, 2, 1, 8, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV contour line thickness in pixels")' },
+	@{ Name = "ClHookAimFovFill"; Line = 'MACRO_CONFIG_INT(ClHookAimFovFill, cl_hook_aim_fov_fill, 10, 0, 35, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV sector fill opacity percentage")' },
+	@{ Name = "ClHookAimFovCenter"; Line = 'MACRO_CONFIG_INT(ClHookAimFovCenter, cl_hook_aim_fov_center, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show the center direction line in the FOV sector")' },
 	@{ Name = "ClHzPvpPractice"; Line = 'MACRO_CONFIG_INT(ClHzPvpPractice, cl_hz_pvp_practice, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual PvP practice visual aids")' },
 	@{ Name = "ClHzPvpDistance"; Line = 'MACRO_CONFIG_INT(ClHzPvpDistance, cl_hz_pvp_distance, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show distance to nearest other player in PvP practice")' },
 	@{ Name = "ClHzPvpHookLine"; Line = 'MACRO_CONFIG_INT(ClHzPvpHookLine, cl_hz_pvp_hook_line, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual hook direction and reach in PvP practice")' },
-	@{ Name = "ClHzPvpAntiHook"; Line = 'MACRO_CONFIG_INT(ClHzPvpAntiHook, cl_hz_pvp_antihook, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Automatically dodge incoming enemy hooks in PvP practice")' }
+	@{ Name = "ClHzPvpAntiHook"; Line = 'MACRO_CONFIG_INT(ClHzPvpAntiHook, cl_hz_pvp_antihook, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Automatically dodge incoming enemy hooks in PvP practice")' },
+	@{ Name = "ClHzPvpAntiHookLookahead"; Line = 'MACRO_CONFIG_INT(ClHzPvpAntiHookLookahead, cl_hz_pvp_antihook_lookahead, 10, 2, 16, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ticks of enemy hook prediction used by PvP AntiHook")' },
+	@{ Name = "ClHzPvpAntiHookRange"; Line = 'MACRO_CONFIG_INT(ClHzPvpAntiHookRange, cl_hz_pvp_antihook_range, 760, 160, 1200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Maximum distance for enemy hook threat detection")' },
+	@{ Name = "ClHzPvpAntiHookClearance"; Line = 'MACRO_CONFIG_INT(ClHzPvpAntiHookClearance, cl_hz_pvp_antihook_clearance, 34, 8, 80, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Additional safety clearance used by PvP AntiHook")' }
 )
 foreach($Setting in $NewSettings) {
 	if($Config.Contains($Setting.Name)) {
@@ -442,15 +448,15 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 		if(g_Config.m_ClHzPvpAntiHook && GameClient()->m_Snap.m_pLocalCharacter &&
 			!GameClient()->m_Snap.m_SpecInfo.m_Active)
 		{
-			constexpr int LookaheadTicks = 8;
-			constexpr float HookMaxDistance = 560.0f;
-			const float ThreatDistance = CCharacterCore::PhysicalSize() + 34.0f;
+			const int LookaheadTicks = std::clamp(g_Config.m_ClHzPvpAntiHookLookahead, 2, 16);
+			const float HookMaxDistance = std::clamp((float)g_Config.m_ClHzPvpAntiHookRange, 160.0f, 1200.0f);
+			const float ThreatDistance = CCharacterCore::PhysicalSize() + std::clamp((float)g_Config.m_ClHzPvpAntiHookClearance, 8.0f, 80.0f);
 			const int LocalId = GameClient()->m_Snap.m_LocalClientId;
 			if(LocalId >= 0 && LocalId < MAX_CLIENTS)
 			{
 				struct CHookPath
 				{
-					vec2 m_aPosition[9];
+					vec2 m_aPosition[17];
 					int m_LastTick;
 				};
 				CHookPath aHookPaths[MAX_CLIENTS]{};
@@ -480,7 +486,7 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 						continue;
 
 					const vec2 HookDirection = normalize(HookVelocity);
-					const float HookSpeed = std::clamp(length(HookVelocity), 32.0f, 100.0f);
+					const float HookSpeed = std::clamp(length(HookVelocity), 1.0f, 100.0f);
 					CHookPath &Path = aHookPaths[HookCount];
 					Path.m_aPosition[0] = HookPos;
 					Path.m_LastTick = 0;
@@ -527,13 +533,23 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 							MinimumClearance = std::min(MinimumClearance, distance(SimulatedCore.m_Pos, aHookPaths[Hook].m_aPosition[0]));
 						for(int Tick = 1; Tick <= LookaheadTicks; ++Tick)
 						{
+							const vec2 PreviousPlayerPos = SimulatedCore.m_Pos;
 							SimulatedCore.Tick(true, false);
 							SimulatedCore.Move();
 							for(int Hook = 0; Hook < HookCount; ++Hook)
 							{
 								if(Tick > aHookPaths[Hook].m_LastTick)
 									continue;
-								const float Clearance = distance(SimulatedCore.m_Pos, aHookPaths[Hook].m_aPosition[Tick]);
+
+								// Check the relative movement segment, not only the two tick endpoints.
+								// This catches a fast hook that crosses the Tee between simulation ticks.
+								const vec2 RelativeStart = PreviousPlayerPos - aHookPaths[Hook].m_aPosition[Tick - 1];
+								const vec2 RelativeEnd = SimulatedCore.m_Pos - aHookPaths[Hook].m_aPosition[Tick];
+								const vec2 RelativeDelta = RelativeEnd - RelativeStart;
+								const float DeltaLengthSquared = dot(RelativeDelta, RelativeDelta);
+								const float SegmentProgress = DeltaLengthSquared > 0.0001f ?
+									std::clamp(-dot(RelativeStart, RelativeDelta) / DeltaLengthSquared, 0.0f, 1.0f) : 0.0f;
+								const float Clearance = length(RelativeStart + RelativeDelta * SegmentProgress);
 								MinimumClearance = std::min(MinimumClearance, Clearance);
 							}
 						}
@@ -581,7 +597,10 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 			}
 		}
 '@
-	$Controls = Replace-Once $Controls "ApplyS1ndromMovementAssist(Dummy);" ("ApplyS1ndromMovementAssist(Dummy);" + $NL + $AntiHookCode.TrimEnd()) "PvP AntiHook input assist"
+	# Run AntiHook at the final input stage, after keyboard, dummy-copy and stress-test input are composed.
+	# Earlier insertion points can be overwritten by later SnapInput processing.
+	$FinalInputAnchor = "// check if we need to send input"
+	$Controls = Replace-Once $Controls $FinalInputAnchor ($AntiHookCode.TrimEnd() + $NL + $NL + [char]9 + [char]9 + $FinalInputAnchor) "PvP AntiHook final input override"
 }
 
 # Draw a local predicted Tee path and a collision-limited grenade arc. These render only; neither changes input.
@@ -650,9 +669,10 @@ void CControls::RenderS1ndromTrajectory()
 			DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth, ColorRGBA(0.25f, 0.95f, 0.65f, 1.0f));
 		}
 		const float MarkerSize = 5.0f * CameraZoom;
-		std::vector<IGraphics::CLineItem> vEndMarker{
-			IGraphics::CLineItem(s_PredictedEnd + vec2(-MarkerSize, -MarkerSize), s_PredictedEnd + vec2(MarkerSize, MarkerSize)),
-			IGraphics::CLineItem(s_PredictedEnd + vec2(-MarkerSize, MarkerSize), s_PredictedEnd + vec2(MarkerSize, -MarkerSize))};
+		static std::vector<IGraphics::CLineItem> vEndMarker;
+		vEndMarker.clear();
+		vEndMarker.emplace_back(s_PredictedEnd + vec2(-MarkerSize, -MarkerSize), s_PredictedEnd + vec2(MarkerSize, MarkerSize));
+		vEndMarker.emplace_back(s_PredictedEnd + vec2(-MarkerSize, MarkerSize), s_PredictedEnd + vec2(MarkerSize, -MarkerSize));
 		DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
 		DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, 2.5f, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
 	}
@@ -745,9 +765,10 @@ void CControls::RenderS1ndromTrajectory()
 				else
 				{
 					const float MarkerSize = 5.0f * CameraZoom;
-					std::vector<IGraphics::CLineItem> vEndMarker{
-						IGraphics::CLineItem(EndPos + vec2(-MarkerSize, -MarkerSize), EndPos + vec2(MarkerSize, MarkerSize)),
-						IGraphics::CLineItem(EndPos + vec2(-MarkerSize, MarkerSize), EndPos + vec2(MarkerSize, -MarkerSize))};
+					static std::vector<IGraphics::CLineItem> vEndMarker;
+					vEndMarker.clear();
+					vEndMarker.emplace_back(EndPos + vec2(-MarkerSize, -MarkerSize), EndPos + vec2(MarkerSize, MarkerSize));
+					vEndMarker.emplace_back(EndPos + vec2(-MarkerSize, MarkerSize), EndPos + vec2(MarkerSize, -MarkerSize));
 					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth + 4.0f, ColorRGBA(0.05f, 0.01f, 0.04f, 1.0f));
 					DrawS1ndromWideLines(Graphics(), vEndMarker, CameraZoom, (float)g_Config.m_ClHzTrajectoryWidth, ColorRGBA(1.0f, 1.0f, 0.90f, 1.0f));
 				}
@@ -768,7 +789,9 @@ void CControls::RenderS1ndromTrajectory()
 				vec2 CollisionPos, BeforeCollisionPos;
 				if(Collision()->IntersectLineTeleHook(Origin, HookEnd, &CollisionPos, &BeforeCollisionPos) != 0)
 					HookEnd = BeforeCollisionPos;
-				std::vector<IGraphics::CLineItem> vHookPracticeLine{IGraphics::CLineItem(Origin, HookEnd)};
+				static std::vector<IGraphics::CLineItem> vHookPracticeLine;
+				vHookPracticeLine.clear();
+				vHookPracticeLine.emplace_back(Origin, HookEnd);
 				DrawS1ndromWideLines(Graphics(), vHookPracticeLine, CameraZoom, 5.0f, ColorRGBA(0.02f, 0.06f, 0.04f, 0.85f));
 				DrawS1ndromWideLines(Graphics(), vHookPracticeLine, CameraZoom, 2.0f, ColorRGBA(0.88f, 0.90f, 0.74f, 0.88f));
 			}

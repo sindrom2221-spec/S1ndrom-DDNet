@@ -102,8 +102,10 @@ $freezeEffects = @'
 				if(g_Config.m_ClS1ndromVisualFreezeCracks)
 				{
 					const ColorRGBA CrackColor = color_cast<ColorRGBA>(ColorHSLA(g_Config.m_ClS1ndromVisualFreezeCracksColor));
-					std::vector<IGraphics::CLineItem> CrackLines;
-					CrackLines.reserve(40);
+					static std::vector<IGraphics::CLineItem> CrackLines;
+					CrackLines.clear();
+					if(CrackLines.capacity() < 40)
+						CrackLines.reserve(40);
 					const vec2 Ground = FreezeFxPos + vec2(0.0f, 29.0f);
 					const float Spread = 0.35f + FreezeFxProgress * 0.65f;
 					for(int Arm = 0; Arm < 7; ++Arm)
@@ -289,8 +291,10 @@ $newHookChain = @'
 		auto DrawHookSegments = [&](const std::vector<IGraphics::CLineItem> &vLines, float Width, const ColorRGBA &Color) {
 			if(vLines.empty() || Width <= 0.0f || Color.a <= 0.0f)
 				return;
-			std::vector<IGraphics::CFreeformItem> vQuads;
-			vQuads.reserve(vLines.size());
+			static std::vector<IGraphics::CFreeformItem> vQuads;
+			vQuads.clear();
+			if(vQuads.capacity() < vLines.size())
+				vQuads.reserve(vLines.size());
 			for(const auto &Line : vLines)
 			{
 				const vec2 Start(Line.m_X0, Line.m_Y0);
@@ -312,11 +316,16 @@ $newHookChain = @'
 		};
 
 		const int HookSteps = std::clamp((int)(d / 14.0f), 4, 280);
-		std::vector<vec2> vHookPoints;
-		std::vector<vec2> vVineSecondPoints;
-		std::vector<IGraphics::CLineItem> vHookMain;
-		std::vector<IGraphics::CLineItem> vVineSecond;
-		std::vector<IGraphics::CLineItem> vHookDetails;
+		static std::vector<vec2> vHookPoints;
+		static std::vector<vec2> vVineSecondPoints;
+		static std::vector<IGraphics::CLineItem> vHookMain;
+		static std::vector<IGraphics::CLineItem> vVineSecond;
+		static std::vector<IGraphics::CLineItem> vHookDetails;
+		vHookPoints.clear();
+		vVineSecondPoints.clear();
+		vHookMain.clear();
+		vVineSecond.clear();
+		vHookDetails.clear();
 		vHookPoints.reserve(HookSteps + 1);
 		vVineSecondPoints.reserve(HookSteps + 1);
 		vHookMain.reserve(HookSteps);
