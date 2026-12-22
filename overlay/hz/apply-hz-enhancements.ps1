@@ -457,7 +457,6 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 				int HookCount = 0;
 				const vec2 LocalPos = GameClient()->m_PredictedChar.m_Pos;
 
-				// Build a short, collision-limited path for every active flying hook.
 				for(int ClientId = 0; ClientId < MAX_CLIENTS; ++ClientId)
 				{
 					if(ClientId == LocalId || !GameClient()->m_Snap.m_aCharacters[ClientId].m_Active)
@@ -556,7 +555,6 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 									continue;
 
 								float Score = EvaluateDodge(Direction, Jump);
-								// Prefer keeping the player's requested input when two routes are similarly safe.
 								if(Direction != OriginalInput.m_Direction)
 									Score -= 2.0f;
 								if(Jump != OriginalInput.m_Jump)
@@ -576,72 +574,6 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 							m_aInputData[Dummy].m_Direction = BestDirection;
 							m_aInputData[Dummy].m_Jump = BestJump;
 						}
-					}
-				}
-			}
-		}
-		// S1ndrom PvP AntiHook: dodge when a flying enemy hook is on a collision course.
-		if(g_Config.m_ClHzPvpAntiHook && GameClient()->m_Snap.m_pLocalCharacter &&
-			!GameClient()->m_Snap.m_SpecInfo.m_Active)
-		{
-			const int LocalId = GameClient()->m_Snap.m_LocalClientId;
-			if(LocalId >= 0 && LocalId < MAX_CLIENTS)
-			{
-				const vec2 LocalPos = GameClient()->m_PredictedChar.m_Pos;
-				float NearestAlong = 260.0f;
-				vec2 ThreatDirection(0.0f, 0.0f);
-				float ThreatSide = 0.0f;
-				bool ThreatFound = false;
-				for(int ClientId = 0; ClientId < MAX_CLIENTS; ++ClientId)
-				{
-					if(ClientId == LocalId || !GameClient()->m_Snap.m_aCharacters[ClientId].m_Active)
-						continue;
-					const CNetObj_Character &Prev = GameClient()->m_Snap.m_aCharacters[ClientId].m_Prev;
-					const CNetObj_Character &Cur = GameClient()->m_Snap.m_aCharacters[ClientId].m_Cur;
-					if(Cur.m_HookState != HOOK_FLYING)
-						continue;
-
-					const vec2 EnemyPos((float)Cur.m_X, (float)Cur.m_Y);
-					const vec2 HookPos((float)Cur.m_HookX, (float)Cur.m_HookY);
-					const vec2 PreviousHookPos((float)Prev.m_HookX, (float)Prev.m_HookY);
-					vec2 HookVelocity = Prev.m_HookState == HOOK_FLYING ? HookPos - PreviousHookPos : HookPos - EnemyPos;
-					if(length(HookVelocity) < 1.0f)
-						HookVelocity = HookPos - EnemyPos;
-					if(length(HookVelocity) < 1.0f)
-						continue;
-
-					const vec2 HookDirection = normalize(HookVelocity);
-					const vec2 ToLocal = LocalPos - HookPos;
-					const float Along = dot(ToLocal, HookDirection);
-					if(Along < -8.0f || Along > 260.0f || Along >= NearestAlong)
-						continue;
-
-					const float Side = HookDirection.x * ToLocal.y - HookDirection.y * ToLocal.x;
-				if(std::abs(Side) > CCharacterCore::PhysicalSize() + 14.0f)
-						continue;
-
-					vec2 CollisionPos, BeforeCollisionPos;
-					if(Collision()->IntersectLineTeleHook(HookPos, LocalPos, &CollisionPos, &BeforeCollisionPos) != 0 &&
-						distance(BeforeCollisionPos, LocalPos) > CCharacterCore::PhysicalSize())
-						continue;
-
-					NearestAlong = Along;
-					ThreatDirection = HookDirection;
-					ThreatSide = Side;
-					ThreatFound = true;
-				}
-				if(ThreatFound)
-				{
-					if(std::abs(ThreatDirection.y) > 0.30f)
-					{
-						const int DodgeDirection = std::abs(ThreatSide) < 1.0f ?
-							(ThreatDirection.y > 0.0f ? -1 : 1) :
-							(ThreatDirection.y * ThreatSide < 0.0f ? 1 : -1);
-						m_aInputData[Dummy].m_Direction = DodgeDirection;
-					}
-					else
-					{
-						m_aInputData[Dummy].m_Jump = 1;
 					}
 				}
 			}
