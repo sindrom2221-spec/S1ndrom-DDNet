@@ -1,0 +1,77 @@
+$ErrorActionPreference = "Stop"
+
+$Base = $env:GITHUB_WORKSPACE
+if([string]::IsNullOrWhiteSpace($Base)) {
+    throw "GITHUB_WORKSPACE is not set."
+}
+$Root = Join-Path $Base "ddnet-source"
+$OverlayAudio = Join-Path $Base "overlay/hz/data/audio/vyistrel-t-34--dokumentalnaya-zapis.mp3"
+$AudioDir = Join-Path $Root "data/audio"
+$Mp3Path = Join-Path $AudioDir "vyistrel-t-34--dokumentalnaya-zapis.mp3"
+$WvPath = Join-Path $AudioDir "vyistrel-t-34--dokumentalnaya-zapis.wv"
+$ContentPath = Join-Path $Root "datasrc/content.py"
+
+if(-not (Test-Path $Root)) {
+    throw "DDNet source folder not found: $Root"
+}
+if(-not (Test-Path $OverlayAudio)) {
+    throw "T-34 MP3 source is missing from overlay: $OverlayAudio"
+}
+New-Item -ItemType Directory -Force -Path $AudioDir | Out-Null
+Copy-Item $OverlayAudio $Mp3Path -Force
+
+$Ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
+$Ffprobe = Get-Command ffprobe -ErrorAction SilentlyContinue
+if(-not $Ffmpeg -or -not $Ffprobe) {
+    throw "FFmpeg/FFprobe are unavailable. The setup-ffmpeg workflow step must run before this script."
+}
+
+$EncoderList = & $Ffmpeg.Source -hide_banner -encoders 2>&1
+if($LASTEXITCODE -ne 0 -or -not ($EncoderList | Select-String -Pattern '\b wavpack\b')) {
+    throw "The selected FFmpeg build does not provide the WavPack audio encoder."
+}
+
+# DDNet's data pipeline expects WavPack (.wv) source audio, not MP3.
+# Preserve the source sample rate and channel layout; use lossless WavPack encoding.
+& $Ffmpeg.Source -y -hide_banner -loglevel error -i $Mp3Path -map_metadata -1 -vn -c:a wavpack -compression_level 3 $WvPath
+if($LASTEXITCODE -ne 0 -or -not (Test-Path $WvPath)) {
+    throw "Failed to convert the T-34 MP3 to WavPack."
+}
+
+$ProbeJson = & $Ffprobe.Source -v error -select_streams a:0 -show_entries "stream=codec_name,sample_rate,channels:format=duration" -of json $WvPath
+if($LASTEXITCODE -ne 0) {
+    throw "FFprobe could not inspect the generated WavPack sound."
+}
+$Probe = $ProbeJson | ConvertFrom-Json
+if($Probe.streams.Count -ne 1 -or $Probe.streams[0].codec_name -ne "wavpack") {
+    throw "Generated sound is not a valid single-stream WavPack file."
+}
+$Duration = [double]::Parse([string]$Probe.format.duration, [Globalization.CultureInfo]::InvariantCulture)
+if($Duration -le 0.0) {
+    throw "Generated WavPack sound has an invalid duration."
+}
+
+# Keep the existing DDNet laser_fire sound ID so the normal predicted/server laser
+# fire event plays this sample through the game's standard weapon sound pipeline.
+$Content = [IO.File]::ReadAllText($ContentPath)
+$OldSound = 'container.sounds.Add(SoundSet("laser_fire", FileList("audio/wp_laser_fire-%02d.wv", 3)))'
+$NewSound = 'container.sounds.Add(SoundSet("laser_fire", ["audio/vyistrel-t-34--dokumentalnaya-zapis.wv"]))'
+if($Content.Contains($NewSound)) {
+    Write-Host "T-34 laser fire sound is already registered."
+} else {
+    $First = $Content.IndexOf($OldSound, [StringComparison]::Ordinal)
+    if($First -lt 0 -or $Content.IndexOf($OldSound, $First + $OldSound.Length, [StringComparison]::Ordinal) -ge 0) {
+        throw 'Expected exactly one original DDNet "laser_fire" SoundSet registration.'
+    }
+    $Content = $Content.Remove($First, $OldSound.Length).Insert($First, $NewSound)
+    [IO.File]::WriteAllText($ContentPath, $Content, [Text.UTF8Encoding]::new($false))
+}
+
+# The MP3 stays in the GitHub overlay as the editable source; only the converted
+# .wv file is needed in the temporary DDNet build tree.
+Remove-Item $Mp3Path -Force
+
+$SizeKb = [Math]::Round((Get-Item $WvPath).Length / 1KB, 1)
+Write-Host ("Registered T-34 laser fire sound: {0}s, {1} kHz, {2} channel(s), {3} KB WavPack." -f
+    [Math]::Round($Duration, 2), $Probe.streams[0].sample_rate / 1000.0, $Probe.streams[0].channels, $SizeKb)
+Write-Host "The custom sample uses DDNet's regular SOUND_LASER_FIRE event and weapon sound channel."
