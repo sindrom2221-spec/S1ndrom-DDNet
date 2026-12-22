@@ -1,0 +1,200 @@
+name: Build S1ndrom Windows x64
+
+on:
+  push:
+    branches: ["main", "codex/**"]
+    paths:
+      - "patch/**"
+      - "overlay/**"
+      - ".github/workflows/build-s1ndrom-windows.yml"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: s1ndrom-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      CARGO_HTTP_MULTIPLEXING: "false"
+    steps:
+      - name: Checkout S1ndrom overlay
+        uses: actions/checkout@v5
+
+      - name: Checkout exact DDNet base revision
+        uses: actions/checkout@v5
+        with:
+          repository: ddnet/ddnet
+          ref: 64eab7b4184873933d8e9e0e460a85b03d41e261
+          path: ddnet-source
+          submodules: recursive
+
+      - name: Rebuild and verify S1ndrom patch
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem -Path "patch" -Filter "*.part*" -File | Sort-Object Name
+          if ($parts.Count -ne 3) { throw "Expected three patch payload parts; found $($parts.Count)." }
+          $b64 = (($parts | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "")
+          $b64 = $b64 -replace "\\s", ""
+          $expectedHash = "ebc7d39159f4bdf94a1a228ac5824146b07d5222ff6e5defad7b187e18d53889"
+          $fixed = $false
+
+          # The payload parts were transferred through a text-only API. If a single
+          # extra character was introduced at a chunk boundary, identify and remove
+          # it by validating the SHA-256 of the decompressed patch.
+          if ($b64.Length -eq 14380) {
+            $candidateIndexes = @(-1)
+          } elseif ($b64.Length -eq 14381) {
+            $candidateIndexes = 0..($b64.Length - 1)
+          } else {
+            throw "Unexpected patch payload length: $($b64.Length)."
+          }
+
+          foreach ($index in $candidateIndexes) {
+            $candidate = if ($index -ge 0) { $b64.Remove($index, 1) } else { $b64 }
+            try {
+              $compressed = [Convert]::FromBase64String($candidate)
+              if ($compressed.Length -ne 10784) { continue }
+              $inputStream = [IO.MemoryStream]::new($compressed)
+              $gzip = [IO.Compression.GzipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
+              $outputStream = [IO.MemoryStream]::new()
+              $gzip.CopyTo($outputStream)
+              $gzip.Dispose()
+              $inputStream.Dispose()
+              $patchBytes = $outputStream.ToArray()
+              $outputStream.Dispose()
+              $sha = [Security.Cryptography.SHA256]::Create()
+              $hash = [BitConverter]::ToString($sha.ComputeHash($patchBytes)).Replace("-", "").ToLowerInvariant()
+              $sha.Dispose()
+              if ($hash -eq $expectedHash) {
+                [IO.File]::WriteAllBytes("S1ndrom.patch", $patchBytes)
+                $fixed = $true
+                break
+              }
+            } catch {
+              continue
+            }
+          }
+
+          if (-not $fixed) { throw "Could not reconstruct the verified S1ndrom patch." }
+          Write-Host "Verified S1ndrom patch SHA-256: $expectedHash"
+
+      - name: Apply S1ndrom changes
+        shell: bash
+        run: |
+          cd ddnet-source
+          patch --batch --forward -p2 < ../S1ndrom.patch
+
+      - name: Merge DDNet Aim local practice settings panel
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/ddnet-aim/apply-menu.ps1"
+
+      - name: Apply requested S1ndrom controls improvements
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-controls-updates.ps1"
+
+      - name: Apply S1ndrom behavior fixes and tabbed keybind UI
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-s1ndrom-final-fixes.ps1"
+
+      - name: Add S1ndrom neon Visuals tab and render effects
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-visuals.ps1"
+
+      - name: Add editable Visuals colors, opacity, thickness and player categories
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-visuals-customization.ps1"
+
+      - name: Add editable freeze, deep-freeze and teleport map tile outlines
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-map-tile-highlights.ps1"
+
+      - name: Add configurable lightning effect when the local tee enters freeze
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-freeze-lightning.ps1"
+
+      - name: Add combinable freeze effects and custom lightning or vine hooks
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/apply-freeze-effect-combos-hook.ps1"
+
+      - name: Add HZ settings page and tabs
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-menu.ps1"
+
+      - name: Add HZ trajectory preview, Avoid fixes, bindable TAS and test mode
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-enhancements.ps1"
+
+      - name: Apply festive New Year HZ UI theme from Dec 22 Studio
+        shell: pwsh
+        run: |
+          & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-festive.ps1"
+
+      - name: Fix standard max calls for MSVC
+        shell: pwsh
+        run: |
+          $path = "ddnet-source/src/game/client/components/controls.cpp"
+          $source = [IO.File]::ReadAllText($path)
+          $count = [regex]::Matches($source, [regex]::Escape("maximum(")).Count
+          if ($count -ne 2) { throw "Expected exactly 2 S1ndrom maximum() calls in controls.cpp, found $count." }
+          $source = $source.Replace("maximum(", "std::max(")
+          [IO.File]::WriteAllText($path, $source, [Text.UTF8Encoding]::new($false))
+          Write-Host "Normalized $count max helper calls for the upstream C++ API."
+          
+      - name: Set up Rust MSVC toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+          rustup default stable-x86_64-pc-windows-msvc
+
+      - name: Configure Release x64
+        shell: pwsh
+        run: |
+          cmake -S ddnet-source -B ddnet-source/release -A x64 `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCLIENT=ON -DSERVER=ON -DTOOLS=ON `
+            -DVIDEORECORDER=OFF -DVULKAN=OFF `
+            -DPREFER_BUNDLED_LIBS=ON `
+            -DDOWNLOAD_GTEST=OFF -DEXCEPTION_HANDLING=ON
+
+      - name: Build DDNet client and package
+        shell: pwsh
+        run: |
+          cmake --build ddnet-source/release --config Release --target everything --parallel
+          cmake --build ddnet-source/release --config Release --target package_default --parallel
+
+      - name: Collect Windows x64 package
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem -Path "ddnet-source/release" -Recurse -File -Filter "*-win64.zip" |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if (-not $package) { throw "DDNet Windows x64 package was not produced." }
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          Copy-Item $package.FullName "dist/S1ndrom-DDNet-20.3-Windows-x64.zip"
+          Get-FileHash "dist/S1ndrom-DDNet-20.3-Windows-x64.zip" -Algorithm SHA256 |
+            Format-List | Out-String | Write-Host
+
+      - name: Upload ready Windows client
+        uses: actions/upload-artifact@v6
+        with:
+          name: S1ndrom-DDNet-Windows-x64
+          path: dist/S1ndrom-DDNet-20.3-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
