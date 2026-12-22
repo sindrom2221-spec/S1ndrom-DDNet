@@ -9,7 +9,10 @@ $OverlayAudio = Join-Path $Base "overlay/hz/data/audio/vyistrel-t-34--dokumental
 $AudioDir = Join-Path $Root "data/audio"
 $Mp3Path = Join-Path $AudioDir "vyistrel-t-34--dokumentalnaya-zapis.mp3"
 $WvPath = Join-Path $AudioDir "vyistrel-t-34--dokumentalnaya-zapis.wv"
-$ContentPath = Join-Path $Root "datasrc/content.py"
+$ContentPaths = @(
+    (Join-Path $Root "datasrc/content.py"),
+    (Join-Path $Root "datasrc/seven/content.py")
+)
 
 if(-not (Test-Path $Root)) {
     throw "DDNet source folder not found: $Root"
@@ -65,17 +68,22 @@ if($Duration -le 0.0) {
     throw "Generated WavPack sound has an invalid duration."
 }
 
-# Keep the existing DDNet laser_fire sound ID so the normal predicted/server laser
-# fire event plays this sample through the game's standard weapon sound pipeline.
-$Content = [IO.File]::ReadAllText($ContentPath)
+# DDNet generates separate sound tables for the native protocol and legacy 0.7.
+# Replace the laser_fire sample in both tables while preserving the original sound ID.
 $OldSound = 'container.sounds.Add(SoundSet("laser_fire", FileList("audio/wp_laser_fire-%02d.wv", 3)))'
 $NewSound = 'container.sounds.Add(SoundSet("laser_fire", ["audio/vyistrel-t-34--dokumentalnaya-zapis.wv"]))'
-if($Content.Contains($NewSound)) {
-    Write-Host "T-34 laser fire sound is already registered."
-} else {
+foreach($ContentPath in $ContentPaths) {
+    if(-not (Test-Path $ContentPath)) {
+        throw "DDNet sound table is missing: $ContentPath"
+    }
+    $Content = [IO.File]::ReadAllText($ContentPath)
+    if($Content.Contains($NewSound)) {
+        Write-Host "T-34 laser fire sound is already registered in $ContentPath."
+        continue
+    }
     $First = $Content.IndexOf($OldSound, [StringComparison]::Ordinal)
     if($First -lt 0 -or $Content.IndexOf($OldSound, $First + $OldSound.Length, [StringComparison]::Ordinal) -ge 0) {
-        throw 'Expected exactly one original DDNet "laser_fire" SoundSet registration.'
+        throw "Expected exactly one original laser_fire SoundSet registration in $ContentPath."
     }
     $Content = $Content.Remove($First, $OldSound.Length).Insert($First, $NewSound)
     [IO.File]::WriteAllText($ContentPath, $Content, [Text.UTF8Encoding]::new($false))
