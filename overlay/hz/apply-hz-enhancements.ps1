@@ -444,13 +444,13 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 		{
 			constexpr int LookaheadTicks = 8;
 			constexpr float HookMaxDistance = 560.0f;
-			constexpr float ThreatDistance = CCharacterCore::PhysicalSize() + 34.0f;
+			const float ThreatDistance = CCharacterCore::PhysicalSize() + 34.0f;
 			const int LocalId = GameClient()->m_Snap.m_LocalClientId;
 			if(LocalId >= 0 && LocalId < MAX_CLIENTS)
 			{
 				struct CHookPath
 				{
-					vec2 m_aPosition[LookaheadTicks + 1];
+					vec2 m_aPosition[9];
 					int m_LastTick;
 				};
 				CHookPath aHookPaths[MAX_CLIENTS]{};
@@ -523,6 +523,8 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 						SimulatedCore.m_Input = CandidateInput;
 
 						float MinimumClearance = 1000000.0f;
+						for(int Hook = 0; Hook < HookCount; ++Hook)
+							MinimumClearance = std::min(MinimumClearance, distance(SimulatedCore.m_Pos, aHookPaths[Hook].m_aPosition[0]));
 						for(int Tick = 1; Tick <= LookaheadTicks; ++Tick)
 						{
 							SimulatedCore.Tick(true, false);
