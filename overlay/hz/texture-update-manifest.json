@@ -1,0 +1,14 @@
+{
+  "pack": "S1ndrom DDNet festive texture pack",
+  "source_archive": "public/ddnet-festive-data/s1ndrom-ddnet-festive-pack.zip",
+  "source_sha256": "5a324bf2f70daae1ee76f9f3c95286a0831f6800f235bc81626d729ac819fd32",
+  "files_applied": 364,
+  "unpacked_bytes": 11014599,
+  "destinations": [
+    "overlay/hz/data",
+    "public/ddnet-festive-data"
+  ],
+  "build_overlay": "overlay/hz/apply-hz-festive.ps1",
+  "recursive_copy": true,
+  "behavior": "replace packaged files by matching relative path; preserve other base DDNet data files not present in this pack"
+}
