@@ -49,7 +49,7 @@ if($LASTEXITCODE -ne 0 -or -not (Test-Path $WvPath)) {
     throw "Failed to convert the T-34 MP3 to WavPack."
 }
 
-$ProbeJson = & $Ffprobe.Source -v error -select_streams a:0 -show_entries "stream=codec_name,sample_rate,channels:format=duration" -of json $WvPath
+$ProbeJson = & $Ffprobe.Source -v error -select_streams a:0 -show_entries "stream=codec_name,sample_fmt,sample_rate,channels,bits_per_raw_sample:format=duration" -of json $WvPath
 if($LASTEXITCODE -ne 0) {
     throw "FFprobe could not inspect the generated WavPack sound."
 }
