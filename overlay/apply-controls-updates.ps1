@@ -296,10 +296,10 @@ void CControls::RenderS1ndromFov()
 	Graphics()->SetColor(ColorRGBA(FovAccent.r, FovAccent.g, FovAccent.b, 0.10f));
 	Graphics()->QuadsDrawFreeform(vSectorFill.data(), (int)vSectorFill.size());
 	Graphics()->QuadsEnd();
-	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 7.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
-	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 3.0f, FovAccent);
-	DrawS1ndromWideLines(Graphics(), vCenterLine, CameraZoom, 5.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
-	DrawS1ndromWideLines(Graphics(), vCenterLine, CameraZoom, 2.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
+	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 6.0f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
+	DrawS1ndromWideLines(Graphics(), vLines, CameraZoom, 2.5f, FovAccent);
+	DrawS1ndromWideLines(Graphics(), vCenterLine, CameraZoom, 4.5f, ColorRGBA(0.0f, 0.02f, 0.04f, 1.0f));
+	DrawS1ndromWideLines(Graphics(), vCenterLine, CameraZoom, 1.8f, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f));
 }
 
 '@
