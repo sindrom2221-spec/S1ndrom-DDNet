@@ -1,6 +1,6 @@
 /* HZ settings — New Year Winter Edition v7 for DDNet 20.3 (S1ndrom overlay).
  * Uses only verified native DDNet graphics/UI APIs (IGraphics, CUIRect, ColorRGBA, CUi).
- * Preserves 100% of overlay/hz/menus_settings_hz.cpp features, config vars and binds (0..19),
+ * Preserves 100% of overlay/hz/menus_settings_hz.cpp features, config vars and bind slots (0..31),
  * plus adds the Festive Theme tab right under Dummy (cl_hz_festive + cl_hz_festive_global).
  *
  * v7 highlights:
