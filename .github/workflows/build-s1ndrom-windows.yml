@@ -198,3 +198,5 @@ jobs:
           path: dist/S1ndrom-DDNet-20.3-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
+
+# Trigger native Windows x64 build for the restored client and Dec 22 Studio update.
