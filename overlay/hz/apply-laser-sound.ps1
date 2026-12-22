@@ -31,9 +31,20 @@ if($LASTEXITCODE -ne 0 -or -not ($EncoderList | Select-String -Pattern '\b wavpa
     throw "The selected FFmpeg build does not provide the WavPack audio encoder."
 }
 
+# Validate the uploaded source before converting it.
+$SourceProbeJson = & $Ffprobe.Source -v error -select_streams a:0 -show_entries "stream=codec_name,sample_rate,channels:format=duration" -of json $Mp3Path
+if($LASTEXITCODE -ne 0) {
+    throw "FFprobe could not inspect the uploaded T-34 MP3."
+}
+$SourceProbe = $SourceProbeJson | ConvertFrom-Json
+if($SourceProbe.streams.Count -ne 1 -or $SourceProbe.streams[0].codec_name -ne "mp3") {
+    throw "The uploaded laser sound is not a valid single-stream MP3."
+}
+
 # DDNet's data pipeline expects WavPack (.wv) source audio, not MP3.
-# Preserve the source sample rate and channel layout; use lossless WavPack encoding.
-& $Ffmpeg.Source -y -hide_banner -loglevel error -i $Mp3Path -map_metadata -1 -vn -c:a wavpack -compression_level 3 $WvPath
+# Repack into fixed 4096-sample frames; this avoids tiny tail frames being
+# passed as the initial block size by some MP3 decoders.
+& $Ffmpeg.Source -y -hide_banner -loglevel error -i $Mp3Path -map_metadata -1 -vn -af "asetnsamples=n=4096:p=1" -c:a wavpack -compression_level 3 $WvPath
 if($LASTEXITCODE -ne 0 -or -not (Test-Path $WvPath)) {
     throw "Failed to convert the T-34 MP3 to WavPack."
 }
