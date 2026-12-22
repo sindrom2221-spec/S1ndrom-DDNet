@@ -218,14 +218,14 @@ $ui = @'
 
 void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char *pLabel, const char *pCommand)
 {
-	static CButtonContainer s_aBindReaders[20];
-	static CButtonContainer s_aBindClear[20];
-	static CBindSlot s_aBinds[20] = {
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
-		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT};
-	if(Index < 0 || Index >= 20)
+	static CButtonContainer s_aBindReaders[32];
+	static CButtonContainer s_aBindClear[32];
+	static CBindSlot s_aBinds[32] = {
+		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
+		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
+		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT,
+		EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT, EMPTY_BIND_SLOT};
+	if(Index < 0 || Index >= 32)
 		return;
 
 	auto FindCommandBind = [&](const char *pCommandToFind) {
@@ -243,7 +243,7 @@ void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char 
 
 	// Re-read live binds so config reloads and console changes are reflected in the UI.
 	// Do not disturb the slot while the key reader is waiting for input.
-	if(!GameClient()->m_KeyBinder.IsActive())
+	if(!GameClient()->m_KeyBinder.HasPendingKeyReader())
 		s_aBinds[Index] = FindCommandBind(pCommand);
 
 	CUIRect Row, Label, Control;

@@ -1,6 +1,6 @@
 /* HZ settings — New Year Winter Edition v7 for DDNet 20.3 (S1ndrom overlay).
  * Uses only verified native DDNet graphics/UI APIs (IGraphics, CUIRect, ColorRGBA, CUi).
- * Preserves 100% of overlay/hz/menus_settings_hz.cpp features, config vars and binds (0..19),
+ * Preserves 100% of overlay/hz/menus_settings_hz.cpp features, config vars and bind slots (0..31),
  * plus adds the Festive Theme tab right under Dummy (cl_hz_festive + cl_hz_festive_global).
  *
  * v7 highlights:
@@ -1490,6 +1490,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Check(&g_Config.m_ClHzGrenadeTrajectory, "Показывать путь гранаты");
 		Bind(7, "Клавиша траектории гранаты", "toggle cl_hz_grenade_trajectory");
 		Check(&g_Config.m_ClHzShotgunLaser, "Рикошеты лазера дробовика (DDNet)");
+		Bind(24, "Клавиша рикошетов лазера дробовика", "toggle cl_hz_shotgun_laser");
 		FestiveSlider(&g_Config.m_ClHzTrajectoryWidth, "Толщина траекторий", 1, 8, Localize("пикс."));
 		Note("Линии используют локальную физику и коллизии карты, не меняют ввод и не гарантируют результат на сервере.", 42.0f);
 		break;
@@ -1564,9 +1565,14 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	case 8:
 		Section("Ручная ПВП-тренировка");
 		Check(&g_Config.m_ClHzPvpPractice, "Включить тренировочные подсказки");
+		Bind(20, "Клавиша тренировочных подсказок", "toggle cl_hz_pvp_practice");
 		Check(&g_Config.m_ClHzPvpDistance, "Показывать расстояние до ближайшего игрока");
+		Bind(21, "Клавиша расстояния до игрока", "toggle cl_hz_pvp_distance");
 		Check(&g_Config.m_ClHzPvpHookLine, "Показывать направление и дальность крюка");
-		Note("Тренировка только показывает дистанцию и направление крюка; прицел и ввод остаются ручными.", 44.0f);
+		Bind(22, "Клавиша направления крюка", "toggle cl_hz_pvp_hook_line");
+		Check(&g_Config.m_ClHzPvpAntiHook, "AntiHook: автоматически уклоняться от вражеского крюка");
+		Bind(23, "Клавиша AntiHook", "toggle cl_hz_pvp_antihook");
+		Note("Подсказки показывают дистанцию и направление крюка; AntiHook может автоматически менять движение или прыжок при угрозе.", 48.0f);
 		break;
 	}
 

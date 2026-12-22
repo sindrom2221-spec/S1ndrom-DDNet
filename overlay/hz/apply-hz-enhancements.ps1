@@ -26,7 +26,8 @@ $NewSettings = @(
 	@{ Name = "ClHookAimFovTheme"; Line = 'MACRO_CONFIG_INT(ClHookAimFovTheme, cl_hook_aim_fov_theme, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV sector color theme: cyan, winter, amber, violet")' },
 	@{ Name = "ClHzPvpPractice"; Line = 'MACRO_CONFIG_INT(ClHzPvpPractice, cl_hz_pvp_practice, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual PvP practice visual aids")' },
 	@{ Name = "ClHzPvpDistance"; Line = 'MACRO_CONFIG_INT(ClHzPvpDistance, cl_hz_pvp_distance, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show distance to nearest other player in PvP practice")' },
-	@{ Name = "ClHzPvpHookLine"; Line = 'MACRO_CONFIG_INT(ClHzPvpHookLine, cl_hz_pvp_hook_line, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual hook direction and reach in PvP practice")' }
+	@{ Name = "ClHzPvpHookLine"; Line = 'MACRO_CONFIG_INT(ClHzPvpHookLine, cl_hz_pvp_hook_line, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual hook direction and reach in PvP practice")' },
+	@{ Name = "ClHzPvpAntiHook"; Line = 'MACRO_CONFIG_INT(ClHzPvpAntiHook, cl_hz_pvp_antihook, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Automatically dodge incoming enemy hooks in PvP practice")' }
 )
 foreach($Setting in $NewSettings) {
 	if($Config.Contains($Setting.Name)) {
@@ -105,6 +106,9 @@ $ControlsPath = Join-Path $Root "src/game/client/components/controls.cpp"
 $Controls = Read-Utf8 $ControlsPath
 if(-not $Controls.Contains("#include <base/str.h>")) {
 	$Controls = Replace-Once $Controls "#include <base/mem.h>" ("#include <base/mem.h>" + $NL + "#include <base/str.h>") "PvP training text formatting include"
+}
+if(-not $Controls.Contains("#include <cmath>")) {
+	$Controls = Replace-Once $Controls "#include <algorithm>" ("#include <algorithm>" + $NL + "#include <cmath>") "AntiHook math include"
 }
 if(-not $Controls.Contains("#include <engine/textrender.h>")) {
 	$Controls = Replace-Once $Controls "#include <engine/shared/config.h>" ("#include <engine/shared/config.h>" + $NL + "#include <engine/textrender.h>") "PvP training text rendering include"
@@ -430,6 +434,156 @@ if($Controls.Contains("// TAS playback is visible and test-mode gated.")) {
 	$Controls = Replace-Once $Controls $AssistPairMatches[0].Value $AssistNewAtIndent "TAS input capture and playback"
 }
 
+# PvP AntiHook evaluates multiple incoming hooks and simulates safe local movement choices.
+if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
+	$AntiHookCode = @'
+		// S1ndrom PvP AntiHook: predict several incoming hooks and choose the safest
+		// movement using the same character-core collision simulation as the trajectory preview.
+		if(g_Config.m_ClHzPvpAntiHook && GameClient()->m_Snap.m_pLocalCharacter &&
+			!GameClient()->m_Snap.m_SpecInfo.m_Active)
+		{
+			constexpr int LookaheadTicks = 8;
+			constexpr float HookMaxDistance = 560.0f;
+			const float ThreatDistance = CCharacterCore::PhysicalSize() + 34.0f;
+			const int LocalId = GameClient()->m_Snap.m_LocalClientId;
+			if(LocalId >= 0 && LocalId < MAX_CLIENTS)
+			{
+				struct CHookPath
+				{
+					vec2 m_aPosition[9];
+					int m_LastTick;
+				};
+				CHookPath aHookPaths[MAX_CLIENTS]{};
+				int HookCount = 0;
+				const vec2 LocalPos = GameClient()->m_PredictedChar.m_Pos;
+
+				for(int ClientId = 0; ClientId < MAX_CLIENTS; ++ClientId)
+				{
+					if(ClientId == LocalId || !GameClient()->m_Snap.m_aCharacters[ClientId].m_Active)
+						continue;
+
+					const CNetObj_Character &Prev = GameClient()->m_Snap.m_aCharacters[ClientId].m_Prev;
+					const CNetObj_Character &Cur = GameClient()->m_Snap.m_aCharacters[ClientId].m_Cur;
+					if(Cur.m_HookState != HOOK_FLYING)
+						continue;
+
+					const vec2 EnemyPos((float)Cur.m_X, (float)Cur.m_Y);
+					const vec2 HookPos((float)Cur.m_HookX, (float)Cur.m_HookY);
+					if(distance(HookPos, LocalPos) > HookMaxDistance)
+						continue;
+
+					const vec2 PreviousHookPos((float)Prev.m_HookX, (float)Prev.m_HookY);
+					vec2 HookVelocity = Prev.m_HookState == HOOK_FLYING ? HookPos - PreviousHookPos : HookPos - EnemyPos;
+					if(length(HookVelocity) < 1.0f)
+						HookVelocity = HookPos - EnemyPos;
+					if(length(HookVelocity) < 1.0f)
+						continue;
+
+					const vec2 HookDirection = normalize(HookVelocity);
+					const float HookSpeed = std::clamp(length(HookVelocity), 32.0f, 100.0f);
+					CHookPath &Path = aHookPaths[HookCount];
+					Path.m_aPosition[0] = HookPos;
+					Path.m_LastTick = 0;
+					float Travelled = distance(EnemyPos, HookPos);
+					vec2 PreviousPosition = HookPos;
+
+					for(int Tick = 1; Tick <= LookaheadTicks; ++Tick)
+					{
+						const vec2 NextPosition = PreviousPosition + HookDirection * HookSpeed;
+						if(Travelled + HookSpeed > 440.0f)
+							break;
+
+						vec2 CollisionPos, BeforeCollisionPos;
+						if(Collision()->IntersectLineTeleHook(PreviousPosition, NextPosition, &CollisionPos, &BeforeCollisionPos) != 0)
+							break;
+
+						Path.m_aPosition[Tick] = NextPosition;
+						Path.m_LastTick = Tick;
+						PreviousPosition = NextPosition;
+						Travelled += HookSpeed;
+					}
+					if(Path.m_LastTick > 0)
+						++HookCount;
+				}
+
+				if(HookCount > 0)
+				{
+					const CNetObj_PlayerInput OriginalInput = m_aInputData[Dummy];
+					auto EvaluateDodge = [&](int Direction, int Jump) {
+						CCharacterCore SimulatedCore = GameClient()->m_PredictedChar;
+						CWorldCore SimulatedWorld = GameClient()->m_PredictedWorld.m_Core;
+						CTeamsCore SimulatedTeams = GameClient()->m_PredictedWorld.m_Teams;
+						SimulatedWorld.m_apCharacters[LocalId] = &SimulatedCore;
+						SimulatedWorld.m_pPrng = nullptr;
+						SimulatedCore.SetCoreWorld(&SimulatedWorld, Collision(), &SimulatedTeams);
+						SimulatedCore.SetAntiPingInterfereCallback([](int, bool) {});
+						CNetObj_PlayerInput CandidateInput = OriginalInput;
+						CandidateInput.m_Direction = Direction;
+						CandidateInput.m_Jump = Jump;
+						SimulatedCore.m_Input = CandidateInput;
+
+						float MinimumClearance = 1000000.0f;
+						for(int Hook = 0; Hook < HookCount; ++Hook)
+							MinimumClearance = std::min(MinimumClearance, distance(SimulatedCore.m_Pos, aHookPaths[Hook].m_aPosition[0]));
+						for(int Tick = 1; Tick <= LookaheadTicks; ++Tick)
+						{
+							SimulatedCore.Tick(true, false);
+							SimulatedCore.Move();
+							for(int Hook = 0; Hook < HookCount; ++Hook)
+							{
+								if(Tick > aHookPaths[Hook].m_LastTick)
+									continue;
+								const float Clearance = distance(SimulatedCore.m_Pos, aHookPaths[Hook].m_aPosition[Tick]);
+								MinimumClearance = std::min(MinimumClearance, Clearance);
+							}
+						}
+						return MinimumClearance;
+					};
+
+					const float CurrentClearance = EvaluateDodge(OriginalInput.m_Direction, OriginalInput.m_Jump);
+					if(CurrentClearance < ThreatDistance)
+					{
+						float BestScore = CurrentClearance;
+						int BestDirection = OriginalInput.m_Direction;
+						int BestJump = OriginalInput.m_Jump;
+						const int aDirections[] = {-1, 0, 1};
+						const int aJumps[] = {0, 1};
+
+						for(const int Direction : aDirections)
+						{
+							for(const int Jump : aJumps)
+							{
+								if(Direction == OriginalInput.m_Direction && Jump == OriginalInput.m_Jump)
+									continue;
+
+								float Score = EvaluateDodge(Direction, Jump);
+								if(Direction != OriginalInput.m_Direction)
+									Score -= 2.0f;
+								if(Jump != OriginalInput.m_Jump)
+									Score -= 1.0f;
+
+								if(Score > BestScore)
+								{
+									BestScore = Score;
+									BestDirection = Direction;
+									BestJump = Jump;
+								}
+							}
+						}
+
+						if(BestDirection != OriginalInput.m_Direction || BestJump != OriginalInput.m_Jump)
+						{
+							m_aInputData[Dummy].m_Direction = BestDirection;
+							m_aInputData[Dummy].m_Jump = BestJump;
+						}
+					}
+				}
+			}
+		}
+'@
+	$Controls = Replace-Once $Controls "ApplyS1ndromMovementAssist(Dummy);" ("ApplyS1ndromMovementAssist(Dummy);" + $NL + $AntiHookCode.TrimEnd()) "PvP AntiHook input assist"
+}
+
 # Draw a local predicted Tee path and a collision-limited grenade arc. These render only; neither changes input.
 $Trajectory = @'
 void CControls::RenderS1ndromTrajectory()
@@ -689,8 +843,8 @@ if(-not $GameClient.Contains("m_Controls.RenderS1ndromTrajectory();")) {
 # The shared HZ/S1ndrom key reader must cover every toggle and TAS command.
 $SettingsPath = Join-Path $Root "src/game/client/components/menus_settings_s1ndrom.cpp"
 $Settings = Read-Utf8 $SettingsPath
-if(-not $Settings.Contains("static CButtonContainer s_aBindReaders[20];") -or -not $Settings.Contains("if(Index < 0 || Index >= 20)")) {
-	throw "Expected the live-synchronized HZ bind helper to support 20 commands."
+if(-not $Settings.Contains("static CButtonContainer s_aBindReaders[32];") -or -not $Settings.Contains("if(Index < 0 || Index >= 32)")) {
+	throw "Expected the live-synchronized HZ bind helper to support 32 slots."
 }
 
 # Apply the prepared HZ page after updating its shared key reader.
