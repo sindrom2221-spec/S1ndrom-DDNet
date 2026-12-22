@@ -464,12 +464,12 @@ export const SandboxCanvas = forwardRef<SandboxHandle, SandboxCanvasProps>(
           aimY = local.aimY;
         }
 
-        // Avoid Freeze lookahead predictor (1..8 ticks ahead)
+        // Avoid Freeze lookahead predictor (1..20 ticks ahead)
         let avoidTriggered = false;
         let avoidHitPos: Vec2 | null = null;
         if (!local.frozen && (Math.abs(local.vx) > 5 || dir !== 0 || Math.abs(local.vy) > 5)) {
           const sim = { x: local.x, y: local.y, vx: local.vx, vy: local.vy };
-          for (let t = 1; t <= 8; t++) {
+          for (let t = 1; t <= 20; t++) {
             sim.vx += dir * MOVE_ACCEL_AIR * DT * 0.6;
             sim.vx *= 0.92;
             sim.vy += GRAVITY * DT;

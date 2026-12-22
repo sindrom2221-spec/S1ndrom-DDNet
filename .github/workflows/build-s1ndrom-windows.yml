@@ -44,7 +44,7 @@ jobs:
           $parts = Get-ChildItem -Path "patch" -Filter "*.part*" -File | Sort-Object Name
           if ($parts.Count -ne 3) { throw "Expected three patch payload parts; found $($parts.Count)." }
           $b64 = (($parts | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "")
-          $b64 = $b64 -replace "\\s", ""
+          $b64 = $b64 -replace "\s", ""
           $expectedHash = "ebc7d39159f4bdf94a1a228ac5824146b07d5222ff6e5defad7b187e18d53889"
           $fixed = $false
 

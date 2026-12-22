@@ -93,11 +93,15 @@ static inline void S1DrawGlobalButtonBg(CUIRect Rect, int Corners, float Roundin
 }
 } // namespace
 '@
-		$MenusAnchor = '#include "menus.h"'
-		$MIdx = $Menus.IndexOf($MenusAnchor, [StringComparison]::Ordinal)
-		if($MIdx -ge 0) {
-			$InsertAt = $MIdx + $MenusAnchor.Length
-			$Menus = $Menus.Insert($InsertAt, $NL + $HelperCode + $NL)
+		$FirstAnchorIdx = -1
+		foreach($FnSig in @('int\s+CMenus::DoButton_Menu\s*\(', 'int\s+CMenus::DoButton_MenuTab\s*\(', 'int\s+CMenus::DoButton_CheckBox_Common\s*\(')) {
+			$FnMatch = [regex]::Match($Menus, $FnSig)
+			if($FnMatch.Success -and ($FirstAnchorIdx -lt 0 -or $FnMatch.Index -lt $FirstAnchorIdx)) {
+				$FirstAnchorIdx = $FnMatch.Index
+			}
+		}
+		if($FirstAnchorIdx -ge 0) {
+			$Menus = $Menus.Insert($FirstAnchorIdx, $HelperCode + $NL + $NL)
 
 			function Patch-FunctionDrawCall([string]$Src, [string]$SignaturePattern, [string]$DrawRegex, [string]$Replacement, [string]$Label) {
 				$Match = [regex]::Match($Src, $SignaturePattern)
@@ -140,7 +144,7 @@ static inline void S1DrawGlobalButtonBg(CUIRect Rect, int Corners, float Roundin
 
 			[IO.File]::WriteAllText($MenusPath, $Menus, [Text.UTF8Encoding]::new($false))
 		} else {
-			Write-Host "[WARN] Could not locate #include ""menus.h"" in menus.cpp — global theme hook skipped."
+			Write-Host "[WARN] Could not locate DoButton_Menu/DoButton_MenuTab/DoButton_CheckBox_Common in menus.cpp — global theme hook skipped."
 		}
 	} else {
 		Write-Host "[SKIP] Global New Year theme already present in menus.cpp."

@@ -219,7 +219,7 @@ void DrawFestiveShimmer(IGraphics *pGfx, const CUIRect &Rect, double Time, float
 	Band.Draw(ColorRGBA(1.0f, 0.94f, 0.72f, Alpha), IGraphics::CORNER_ALL, 4.0f);
 }
 
-void DrawFestiveToggle(IGraphics *pGfx, CUi *pUi, int *pValue, const char *pLabel, CUIRect Row, double Now, bool WithRowCard = true)
+void DrawFestiveToggle(IGraphics *pGfx, CUi *pUi, const void *pId, int *pValue, const char *pLabel, CUIRect Row, double Now, bool WithRowCard = true)
 {
 	const bool Hovered = pUi->MouseInside(&Row);
 	if(WithRowCard)
@@ -257,7 +257,7 @@ void DrawFestiveToggle(IGraphics *pGfx, CUi *pUi, int *pValue, const char *pLabe
 	DrawCircle(pGfx, Knob, 6.2f, *pValue ? s_Gold.WithAlpha(0.55f) : ColorRGBA(0.75f, 0.85f, 0.95f, 0.22f), 12);
 	DrawCircle(pGfx, Knob, 5.2f, *pValue ? ColorRGBA(1.0f, 0.99f, 0.95f, 1.0f) : ColorRGBA(0.72f, 0.81f, 0.90f, 0.92f), 12);
 
-	if(pUi->DoButtonLogic(pValue, *pValue, &Row, BUTTONFLAG_LEFT))
+	if(pUi->DoButtonLogic(pId, *pValue, &Row, BUTTONFLAG_LEFT))
 	{
 		*pValue ^= 1;
 		SpawnSparkleBurst(Knob, Now);
@@ -640,6 +640,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	static int s_SelectedTab = 0;
 	static CButtonContainer s_aTabs[9];
 	static CButtonContainer s_aPaletteBtns[4];
+	static CButtonContainer s_FestiveHeaderToggle;
 	static const char *apTabs[9] = {
 		"Прицел",
 		"Защита от фриза",
@@ -692,12 +693,12 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 			Ui()->DoLabel(&BadgeRect, aBuf, 11.2f, TEXTALIGN_ML);
 			TextRender()->TextColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-			DrawFestiveToggle(Graphics(), Ui(), &g_Config.m_ClHzFestive, "Новогодняя тема", ToggleRect, Now, false);
+			DrawFestiveToggle(Graphics(), Ui(), &s_FestiveHeaderToggle, &g_Config.m_ClHzFestive, "Новогодняя тема", ToggleRect, Now, false);
 		}
 		else
 		{
 			Ui()->DoLabel(&TitleRect, Localize("HZ"), 20.0f, TEXTALIGN_ML);
-			if(DoButton_CheckBox(&g_Config.m_ClHzFestive, Localize("Новогодняя тема"), g_Config.m_ClHzFestive, &ToggleRect))
+			if(DoButton_CheckBox(&s_FestiveHeaderToggle, Localize("Новогодняя тема"), g_Config.m_ClHzFestive, &ToggleRect))
 				g_Config.m_ClHzFestive ^= 1;
 		}
 	}
@@ -778,7 +779,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Content.HSplitTop(CheckH, &Row, &Content);
 		if(Festive)
 		{
-			DrawFestiveToggle(Graphics(), Ui(), pValue, pLabel, Row, Now, true);
+			DrawFestiveToggle(Graphics(), Ui(), pValue, pValue, pLabel, Row, Now, true);
 			Content.HSplitTop(CheckGap, nullptr, &Content);
 		}
 		else
@@ -835,15 +836,15 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	auto Bind = [&](int Index, const char *pLabel, const char *pCommand) {
 		if(Festive)
 		{
-			const float BH = Compact ? 24.0f : 26.0f;
-			CUIRect Back = {Content.x - 4.0f, Content.y, Content.w + 4.0f, BH};
+			const float BH = 27.0f;
+			CUIRect Back = {Content.x - 4.0f, Content.y + 1.0f, Content.w + 4.0f, BH};
 			Back.Draw(s_RowBg, IGraphics::CORNER_ALL, 5.0f);
 			CUIRect Edge = {Back.x, Back.y + 5.0f, 2.5f, std::max(4.0f, BH - 10.0f)};
 			Edge.Draw(Accent.WithAlpha(0.68f), IGraphics::CORNER_ALL, 1.2f);
 		}
 		RenderSettingsS1ndromBind(Content, Index, pLabel, pCommand);
 		if(Festive)
-			Content.HSplitTop(Compact ? 1.0f : 3.0f, nullptr, &Content);
+			Content.HSplitTop(Compact ? 1.0f : 2.0f, nullptr, &Content);
 	};
 
 	auto FestiveSlider = [&](int *pValue, const char *pLabel, int Min, int Max, const char *pUnit) {
@@ -1126,11 +1127,15 @@ static inline void S1DrawGlobalButtonBg(CUIRect Rect, int Corners, float Roundin
 }
 } // namespace
 '@
-		$MenusAnchor = '#include "menus.h"'
-		$MIdx = $Menus.IndexOf($MenusAnchor, [StringComparison]::Ordinal)
-		if($MIdx -ge 0) {
-			$InsertAt = $MIdx + $MenusAnchor.Length
-			$Menus = $Menus.Insert($InsertAt, $NL + $HelperCode + $NL)
+		$FirstAnchorIdx = -1
+		foreach($FnSig in @('int\\s+CMenus::DoButton_Menu\\s*\\(', 'int\\s+CMenus::DoButton_MenuTab\\s*\\(', 'int\\s+CMenus::DoButton_CheckBox_Common\\s*\\(')) {
+			$FnMatch = [regex]::Match($Menus, $FnSig)
+			if($FnMatch.Success -and ($FirstAnchorIdx -lt 0 -or $FnMatch.Index -lt $FirstAnchorIdx)) {
+				$FirstAnchorIdx = $FnMatch.Index
+			}
+		}
+		if($FirstAnchorIdx -ge 0) {
+			$Menus = $Menus.Insert($FirstAnchorIdx, $HelperCode + $NL + $NL)
 
 			function Patch-FunctionDrawCall([string]$Src, [string]$SignaturePattern, [string]$DrawRegex, [string]$Replacement, [string]$Label) {
 				$Match = [regex]::Match($Src, $SignaturePattern)
@@ -1173,7 +1178,7 @@ static inline void S1DrawGlobalButtonBg(CUIRect Rect, int Corners, float Roundin
 
 			[IO.File]::WriteAllText($MenusPath, $Menus, [Text.UTF8Encoding]::new($false))
 		} else {
-			Write-Host "[WARN] Could not locate #include ""menus.h"" in menus.cpp — global theme hook skipped."
+			Write-Host "[WARN] Could not locate DoButton_Menu/DoButton_MenuTab/DoButton_CheckBox_Common in menus.cpp — global theme hook skipped."
 		}
 	} else {
 		Write-Host "[SKIP] Global New Year theme already present in menus.cpp."

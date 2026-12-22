@@ -1251,7 +1251,7 @@ function InGameV3Panel({
                   label="Окно реакции"
                   value={config.cl_hz_avoid_lookahead}
                   min={1}
-                  max={8}
+                  max={20}
                   unit=" тик."
                   onChange={(v) => onUpdate('cl_hz_avoid_lookahead', v)}
                 />

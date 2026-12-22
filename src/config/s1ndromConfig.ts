@@ -6,7 +6,7 @@ export interface S1ndromConfig {
 
   // Avoid Freeze
   cl_avoid_freeze: boolean;
-  cl_hz_avoid_lookahead: number; // 1..8 ticks
+  cl_hz_avoid_lookahead: number; // 1..20 ticks
 
   // Movement & Assists
   cl_pixel_walk: boolean;

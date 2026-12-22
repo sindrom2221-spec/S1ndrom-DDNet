@@ -344,13 +344,13 @@ export function SettingsPanel({
                 label="Reaction window"
                 value={config.cl_hz_avoid_lookahead}
                 min={1}
-                max={8}
+                max={20}
                 unit=" ticks"
                 onChange={(v) => onUpdate('cl_hz_avoid_lookahead', v)}
               />
               <BindRow bindIndex={3} currentKey={binds[3]} onBind={onBind} />
               <p className="rounded-lg bg-[#161824] p-2.5 text-[10.5px] leading-relaxed text-[#8b90a6]">
-                Simulates up to 8 ticks forward using local physics. Walk onto the left ledge freeze
+                Simulates up to 20 ticks forward using local physics. Walk onto the left ledge freeze
                 strip to see the yellow/red predicted hit dot trigger.
               </p>
             </>

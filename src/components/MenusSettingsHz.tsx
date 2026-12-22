@@ -111,7 +111,7 @@ export function MenusSettingsHz({
                 label="Reaction window"
                 value={config.cl_hz_avoid_lookahead}
                 min={1}
-                max={8}
+                max={20}
                 unit="ticks"
                 onChange={(v) => onUpdate('cl_hz_avoid_lookahead', v)}
               />
