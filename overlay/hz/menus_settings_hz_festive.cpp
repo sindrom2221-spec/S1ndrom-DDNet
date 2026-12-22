@@ -1431,8 +1431,11 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Check(&g_Config.m_ClHookAim, "Включить наведение крюка");
 		Check(&g_Config.m_ClHookAimShowFov, "Показывать сектор обзора");
 		FestiveSlider(&g_Config.m_ClHookAimFov, "Угол сектора", 5, 180, "°");
-		FestiveSlider(&g_Config.m_ClHookAimFovTheme, "Тема FOV (0–3)", 0, 3, "");
-		Note("Цвета FOV: 0 — голубой, 1 — новогодний, 2 — янтарный, 3 — фиолетовый.", 34.0f);
+		FestiveSlider(&g_Config.m_ClHookAimFovTheme, "Тема FOV (0–5)", 0, 5, "");
+		FestiveSlider(&g_Config.m_ClHookAimFovThickness, "Толщина контура FOV", 1, 8, "пикс.");
+		FestiveSlider(&g_Config.m_ClHookAimFovFill, "Прозрачность заливки", 0, 35, "%");
+		Check(&g_Config.m_ClHookAimFovCenter, "Показывать центральный луч");
+		Note("Цвета FOV: 0 — голубой, 1 — рубиновый, 2 — янтарный, 3 — фиолетовый, 4 — изумрудный, 5 — ледяной.", 42.0f);
 		Bind(0, "Клавиша наведения крюка", "toggle cl_hook_aim");
 		Bind(1, "Клавиша сектора обзора", "toggle cl_hook_aim_show_fov");
 		Note("Яркий сектор рисуется поверх карты. Наведение проверяет препятствия и действует только при удержании кнопки крюка.", 44.0f);
