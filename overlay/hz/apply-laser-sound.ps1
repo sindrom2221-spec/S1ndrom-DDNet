@@ -68,24 +68,39 @@ if($Duration -le 0.0) {
     throw "Generated WavPack sound has an invalid duration."
 }
 
-# DDNet generates separate sound tables for the native protocol and legacy 0.7.
-# Replace the laser_fire sample in both tables while preserving the original sound ID.
-$OldSound = 'container.sounds.Add(SoundSet("laser_fire", FileList("audio/wp_laser_fire-%02d.wv", 3)))'
-$NewSound = 'container.sounds.Add(SoundSet("laser_fire", ["audio/vyistrel-t-34--dokumentalnaya-zapis.wv"]))'
+# DDNet fires WEAPON_LASER through SOUND_LASER_FIRE and its laser-like
+# shotgun beam through SOUND_SHOTGUN_FIRE. Use the same T-34 shot on both.
+# Both native and legacy 0.7 protocols have independent sound tables.
+$SoundMappings = @(
+    @{
+        Name = "laser_fire"
+        Old = 'container.sounds.Add(SoundSet("laser_fire", FileList("audio/wp_laser_fire-%02d.wv", 3)))'
+        New = 'container.sounds.Add(SoundSet("laser_fire", ["audio/vyistrel-t-34--dokumentalnaya-zapis.wv"]))'
+    },
+    @{
+        Name = "shotgun_fire"
+        Old = 'container.sounds.Add(SoundSet("shotgun_fire", FileList("audio/wp_shotty_fire-%02d.wv", 3)))'
+        New = 'container.sounds.Add(SoundSet("shotgun_fire", ["audio/vyistrel-t-34--dokumentalnaya-zapis.wv"]))'
+    }
+)
+
 foreach($ContentPath in $ContentPaths) {
     if(-not (Test-Path $ContentPath)) {
         throw "DDNet sound table is missing: $ContentPath"
     }
     $Content = [IO.File]::ReadAllText($ContentPath)
-    if($Content.Contains($NewSound)) {
-        Write-Host "T-34 laser fire sound is already registered in $ContentPath."
-        continue
+    foreach($Mapping in $SoundMappings) {
+        if($Content.Contains($Mapping.New)) {
+            Write-Host "$($Mapping.Name) already uses the T-34 sound in $ContentPath."
+            continue
+        }
+        $First = $Content.IndexOf($Mapping.Old, [StringComparison]::Ordinal)
+        if($First -lt 0 -or $Content.IndexOf($Mapping.Old, $First + $Mapping.Old.Length, [StringComparison]::Ordinal) -ge 0) {
+            throw "Expected exactly one original $($Mapping.Name) SoundSet registration in $ContentPath."
+        }
+        $Content = $Content.Remove($First, $Mapping.Old.Length).Insert($First, $Mapping.New)
+        Write-Host "Registered T-34 sound for $($Mapping.Name) in $ContentPath."
     }
-    $First = $Content.IndexOf($OldSound, [StringComparison]::Ordinal)
-    if($First -lt 0 -or $Content.IndexOf($OldSound, $First + $OldSound.Length, [StringComparison]::Ordinal) -ge 0) {
-        throw "Expected exactly one original laser_fire SoundSet registration in $ContentPath."
-    }
-    $Content = $Content.Remove($First, $OldSound.Length).Insert($First, $NewSound)
     [IO.File]::WriteAllText($ContentPath, $Content, [Text.UTF8Encoding]::new($false))
 }
 
@@ -98,5 +113,5 @@ $DurationText = ([Math]::Round($Duration, 2)).ToString([Globalization.CultureInf
 $RateKhz = ([Math]::Round(([double]$Probe.streams[0].sample_rate) / 1000.0, 1)).ToString([Globalization.CultureInfo]::InvariantCulture)
 $Channels = [int]$Probe.streams[0].channels
 $SizeText = $SizeKb.ToString([Globalization.CultureInfo]::InvariantCulture)
-Write-Host ("Registered T-34 laser fire sound: " + $DurationText + "s, " + $RateKhz + " kHz, " + $Channels + " channel(s), " + $SizeText + " KB WavPack.")
-Write-Host "The custom sample uses DDNet's regular SOUND_LASER_FIRE event and weapon sound channel."
+Write-Host ("Registered T-34 laser shots: " + $DurationText + "s, " + $RateKhz + " kHz, " + $Channels + " channel(s), " + $SizeText + " KB WavPack.")
+Write-Host "T-34 sound is registered for laser_fire and shotgun_fire in both native and legacy protocol tables."
