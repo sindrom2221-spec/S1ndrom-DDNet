@@ -1436,36 +1436,36 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		FestiveSlider(&g_Config.m_ClHookAimFovFill, "Прозрачность заливки", 0, 35, "%");
 		Check(&g_Config.m_ClHookAimFovCenter, "Показывать центральный луч");
 		Note("Цвета FOV: 0 — голубой, 1 — рубиновый, 2 — янтарный, 3 — фиолетовый, 4 — изумрудный, 5 — ледяной.", 42.0f);
-		Bind(0, "Клавиша наведения крюка", "toggle cl_hook_aim");
-		Bind(1, "Клавиша сектора обзора", "toggle cl_hook_aim_show_fov");
+		Bind(6, "Клавиша наведения крюка", "toggle cl_hook_aim");
+		Bind(7, "Клавиша сектора обзора", "toggle cl_hook_aim_show_fov");
 		Note("Яркий сектор рисуется поверх карты. Наведение проверяет препятствия и действует только при удержании кнопки крюка.", 44.0f);
 		break;
 	case 1:
 		Section("Защита от фриза");
 		Check(&g_Config.m_ClAvoidFreeze, "Включить защиту от фриза");
-		Bind(3, "Клавиша защиты от фриза", "toggle cl_avoid_freeze");
+		Bind(9, "Клавиша защиты от фриза", "toggle cl_avoid_freeze");
 		FestiveSlider(&g_Config.m_ClHzAvoidLookahead, "Запас реакции", 1, 20, Localize("тиков"));
 		Note("Прогноз сравнивает движение, остановку и разворот до 20 тиков вперёд. Телепорты и коррекции сервера могут изменить результат.", 48.0f);
 		break;
 	case 2:
 		Section("TAS — режим тестирования");
 		Check(&g_Config.m_ClHzTestMode, "Включить режим тестирования");
-		Bind(8, "Клавиша режима тестирования", "toggle cl_hz_test_mode");
+		Bind(14, "Клавиша режима тестирования", "toggle cl_hz_test_mode");
 		Note(g_Config.m_ClHzTestMode ? "РЕЖИМ ТЕСТИРОВАНИЯ ВКЛЮЧЁН: используйте только на сервере, где администратор разрешил это." : "Режим тестирования выключен. Для воспроизведения TAS его нужно включить вручную на разрешённом сервере.", 38.0f);
 		Section("Управление TAS");
-		Bind(9, "Начать запись", "hz_tas_record");
-		Bind(10, "Воспроизвести запись", "hz_tas_play");
-		Bind(11, "Остановить TAS", "hz_tas_stop");
-		Bind(18, "Пауза / продолжить", "hz_tas_pause");
-		Bind(19, "Шаг на один кадр", "hz_tas_step");
+		Bind(15, "Начать запись", "hz_tas_record");
+		Bind(16, "Воспроизвести запись", "hz_tas_play");
+		Bind(17, "Остановить TAS", "hz_tas_stop");
+		Bind(24, "Пауза / продолжить", "hz_tas_pause");
+		Bind(25, "Шаг на один кадр", "hz_tas_step");
 		Note("Запись хранится в памяти до 60 секунд. Пауза останавливает отправку ввода, шаг отправляет следующий кадр.", 38.0f);
 		break;
 	case 3:
 		Section("Помощники движения");
 		Check(&g_Config.m_ClAutoAled, "Автоудар молотом");
-		Bind(4, "Клавиша автоудара", "toggle cl_auto_aled");
+		Bind(10, "Клавиша автоудара", "toggle cl_auto_aled");
 		Check(&g_Config.m_ClPixelWalk, "Точное движение по пикселям");
-		Bind(2, "Клавиша точного движения", "toggle cl_pixel_walk");
+		Bind(8, "Клавиша точного движения", "toggle cl_pixel_walk");
 		Note("Автоудар отправляет команду молота; применяйте его только там, где правила сервера это разрешают.", 40.0f);
 		Section("Встречные нажатия");
 		Note("DDNet сам отменяет движение, если одновременно удерживаются клавиши влево и вправо.", 38.0f);
@@ -1473,34 +1473,34 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	case 4:
 		Section("Внешний вид");
 		Check(&g_Config.m_ClS1ndromVisualOutline, "Контуры игроков");
-		Bind(12, "Клавиша контуров", "toggle cl_s1ndrom_visual_outline");
+		Bind(18, "Клавиша контуров", "toggle cl_s1ndrom_visual_outline");
 		Check(&g_Config.m_ClS1ndromVisualHalo, "Пульсирующее свечение");
-		Bind(13, "Клавиша свечения", "toggle cl_s1ndrom_visual_halo");
+		Bind(19, "Клавиша свечения", "toggle cl_s1ndrom_visual_halo");
 		Check(&g_Config.m_ClS1ndromVisualTracers, "Следы игроков");
-		Bind(14, "Клавиша следов", "toggle cl_s1ndrom_visual_tracers");
+		Bind(20, "Клавиша следов", "toggle cl_s1ndrom_visual_tracers");
 		Check(&g_Config.m_ClS1ndromVisualFreezeTiles, "Подсветка фриза");
-		Bind(15, "Клавиша подсветки фриза", "toggle cl_s1ndrom_visual_freeze_tiles");
+		Bind(21, "Клавиша подсветки фриза", "toggle cl_s1ndrom_visual_freeze_tiles");
 		Check(&g_Config.m_ClS1ndromVisualDeepFreezeTiles, "Подсветка глубокого фриза");
-		Bind(16, "Клавиша глубокого фриза", "toggle cl_s1ndrom_visual_deep_freeze_tiles");
+		Bind(22, "Клавиша глубокого фриза", "toggle cl_s1ndrom_visual_deep_freeze_tiles");
 		Check(&g_Config.m_ClS1ndromVisualTeleportTiles, "Подсветка телепортов");
-		Bind(17, "Клавиша подсветки телепортов", "toggle cl_s1ndrom_visual_teleport_tiles");
+		Bind(23, "Клавиша подсветки телепортов", "toggle cl_s1ndrom_visual_teleport_tiles");
 		break;
 	case 5:
 		Section("Траектория движения");
 		Check(&g_Config.m_ClHzTrajectory, "Показывать путь бега и прыжка");
-		Bind(6, "Клавиша траектории движения", "toggle cl_hz_trajectory");
+		Bind(12, "Клавиша траектории движения", "toggle cl_hz_trajectory");
 		FestiveSlider(&g_Config.m_ClHzTrajectoryTicks, "Длина прогноза движения", 16, 150, Localize("тиков"));
 		Check(&g_Config.m_ClHzGrenadeTrajectory, "Показывать путь гранаты");
-		Bind(7, "Клавиша траектории гранаты", "toggle cl_hz_grenade_trajectory");
+		Bind(13, "Клавиша траектории гранаты", "toggle cl_hz_grenade_trajectory");
 		Check(&g_Config.m_ClHzShotgunLaser, "Рикошеты лазера дробовика (DDNet)");
-		Bind(24, "Клавиша рикошетов лазера дробовика", "toggle cl_hz_shotgun_laser");
+		Bind(30, "Клавиша рикошетов лазера дробовика", "toggle cl_hz_shotgun_laser");
 		FestiveSlider(&g_Config.m_ClHzTrajectoryWidth, "Толщина траекторий", 1, 8, Localize("пикс."));
 		Note("Линии используют локальную физику и коллизии карты, не меняют ввод и не гарантируют результат на сервере.", 42.0f);
 		break;
 	case 6:
 		Section("Дамми");
 		FestiveSlider(&g_Config.m_ClS1ndromDummyHammerInterval, "Интервал удара молота дамми", 1, 25, Localize("тиков"));
-		Bind(5, "Клавиша быстрого молота дамми", "+toggle cl_dummy_hammer 1 0");
+		Bind(11, "Клавиша быстрого молота дамми", "+toggle cl_dummy_hammer 1 0");
 		Note("Назначенная клавиша работает вручную; сервер сохраняет задержку между ударами молота.", 44.0f);
 		break;
 	case 7:
@@ -1568,13 +1568,13 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 	case 8:
 		Section("Ручная ПВП-тренировка");
 		Check(&g_Config.m_ClHzPvpPractice, "Включить тренировочные подсказки");
-		Bind(20, "Клавиша тренировочных подсказок", "toggle cl_hz_pvp_practice");
+		Bind(26, "Клавиша тренировочных подсказок", "toggle cl_hz_pvp_practice");
 		Check(&g_Config.m_ClHzPvpDistance, "Показывать расстояние до ближайшего игрока");
-		Bind(21, "Клавиша расстояния до игрока", "toggle cl_hz_pvp_distance");
+		Bind(27, "Клавиша расстояния до игрока", "toggle cl_hz_pvp_distance");
 		Check(&g_Config.m_ClHzPvpHookLine, "Показывать направление и дальность крюка");
-		Bind(22, "Клавиша направления крюка", "toggle cl_hz_pvp_hook_line");
+		Bind(28, "Клавиша направления крюка", "toggle cl_hz_pvp_hook_line");
 		Check(&g_Config.m_ClHzPvpAntiHook, "AntiHook: автоматически уклоняться от вражеского крюка");
-		Bind(23, "Клавиша AntiHook", "toggle cl_hz_pvp_antihook");
+		Bind(29, "Клавиша AntiHook", "toggle cl_hz_pvp_antihook");
 		FestiveSlider(&g_Config.m_ClHzPvpAntiHookLookahead, "Глубина прогноза AntiHook", 2, 16, Localize("тиков"));
 		FestiveSlider(&g_Config.m_ClHzPvpAntiHookRange, "Дальность обнаружения крюка", 160, 1200, Localize("пикс."));
 		FestiveSlider(&g_Config.m_ClHzPvpAntiHookClearance, "Запас уклонения", 8, 80, Localize("пикс."));
