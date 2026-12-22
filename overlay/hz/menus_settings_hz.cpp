@@ -1572,7 +1572,10 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		Bind(22, "Клавиша направления крюка", "toggle cl_hz_pvp_hook_line");
 		Check(&g_Config.m_ClHzPvpAntiHook, "AntiHook: автоматически уклоняться от вражеского крюка");
 		Bind(23, "Клавиша AntiHook", "toggle cl_hz_pvp_antihook");
-		Note("Подсказки показывают дистанцию и направление крюка; AntiHook может автоматически менять движение или прыжок при угрозе.", 48.0f);
+		FestiveSlider(&g_Config.m_ClHzPvpAntiHookLookahead, "Глубина прогноза AntiHook", 2, 16, Localize("тиков"));
+		FestiveSlider(&g_Config.m_ClHzPvpAntiHookRange, "Дальность обнаружения крюка", 160, 1200, Localize("пикс."));
+		FestiveSlider(&g_Config.m_ClHzPvpAntiHookClearance, "Запас уклонения", 8, 80, Localize("пикс."));
+		Note("AntiHook сравнивает варианты движения с учётом стен. Большая дальность и запас дают более раннюю реакцию, но могут вызывать лишние уклонения.", 50.0f);
 		break;
 	}
 

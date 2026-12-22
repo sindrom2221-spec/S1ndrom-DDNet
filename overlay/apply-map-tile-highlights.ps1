@@ -63,9 +63,12 @@ $tileRender = @'
 			const int MinTileY = std::max(0, (int)std::floor(ScreenRect.m_TopLeft.y / 32.0f));
 			const int MaxTileY = std::min(MapHeight - 1, (int)std::floor(ScreenRect.m_BottomRight.y / 32.0f));
 
-			std::vector<IGraphics::CLineItem> vFreezeEdges;
-			std::vector<IGraphics::CLineItem> vDeepFreezeEdges;
-			std::vector<IGraphics::CLineItem> vTeleportEdges;
+			static std::vector<IGraphics::CLineItem> vFreezeEdges;
+			static std::vector<IGraphics::CLineItem> vDeepFreezeEdges;
+			static std::vector<IGraphics::CLineItem> vTeleportEdges;
+			vFreezeEdges.clear();
+			vDeepFreezeEdges.clear();
+			vTeleportEdges.clear();
 
 			auto IsInsideMap = [MapWidth, MapHeight](int TileX, int TileY) {
 				return TileX >= 0 && TileY >= 0 && TileX < MapWidth && TileY < MapHeight;

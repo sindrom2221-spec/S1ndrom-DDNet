@@ -211,8 +211,10 @@ void DrawS1ndromWideLines(IGraphics *pGraphics, const std::vector<IGraphics::CLi
 	if(!pGraphics || vLines.empty() || WidthPixels <= 0.0f)
 		return;
 
-	std::vector<IGraphics::CFreeformItem> vQuads;
-	vQuads.reserve(vLines.size());
+	static std::vector<IGraphics::CFreeformItem> vQuads;
+	vQuads.clear();
+	if(vQuads.capacity() < vLines.size())
+		vQuads.reserve(vLines.size());
 	const float HalfWidth = WidthPixels * std::max(0.1f, CameraZoom) * 0.5f;
 	for(const auto &Line : vLines)
 	{
@@ -265,10 +267,14 @@ void CControls::RenderS1ndromFov()
 		return vec2(Aim.x * CosAngle - Aim.y * SinAngle, Aim.x * SinAngle + Aim.y * CosAngle);
 	};
 
-	std::vector<IGraphics::CLineItem> vLines;
-	std::vector<IGraphics::CFreeformItem> vSectorFill;
-	vLines.reserve(ArcSegments + 2);
-	vSectorFill.reserve(ArcSegments);
+	static std::vector<IGraphics::CLineItem> vLines;
+	static std::vector<IGraphics::CFreeformItem> vSectorFill;
+	vLines.clear();
+	vSectorFill.clear();
+	if(vLines.capacity() < ArcSegments + 2)
+		vLines.reserve(ArcSegments + 2);
+	if(vSectorFill.capacity() < ArcSegments)
+		vSectorFill.reserve(ArcSegments);
 	const vec2 FirstArcPoint = Origin + DirectionAt(-HalfAngle) * HookReach;
 	for(int i = 0; i < ArcSegments; ++i)
 	{
@@ -281,7 +287,9 @@ void CControls::RenderS1ndromFov()
 	}
 	vLines.emplace_back(Origin, FirstArcPoint);
 	vLines.emplace_back(Origin, Origin + DirectionAt(HalfAngle) * HookReach);
-	std::vector<IGraphics::CLineItem> vCenterLine{IGraphics::CLineItem(Origin, Origin + Aim * HookReach)};
+	static std::vector<IGraphics::CLineItem> vCenterLine;
+	vCenterLine.clear();
+	vCenterLine.emplace_back(Origin, Origin + Aim * HookReach);
 
 	Graphics()->TextureClear();
 	Graphics()->QuadsBegin();

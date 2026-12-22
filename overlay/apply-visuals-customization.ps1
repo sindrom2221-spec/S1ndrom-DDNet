@@ -101,8 +101,10 @@ $newVisuals = @'
 			if(Width <= 0.0f || Color.a <= 0.0f || NumLines <= 0)
 				return;
 
-			std::vector<IGraphics::CFreeformItem> vQuads;
-			vQuads.reserve(NumLines);
+			static std::vector<IGraphics::CFreeformItem> vQuads;
+			vQuads.clear();
+			if(vQuads.capacity() < (size_t)NumLines)
+				vQuads.reserve((size_t)NumLines);
 			for(int Line = 0; Line < NumLines; ++Line)
 			{
 				const vec2 Start(pLines[Line].m_X0, pLines[Line].m_Y0);
