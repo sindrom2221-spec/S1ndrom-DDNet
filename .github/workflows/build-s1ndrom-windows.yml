@@ -144,7 +144,7 @@ jobs:
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-enhancements.ps1"
 
-      - name: Apply festive New Year HZ UI theme from Dec 22 Studio
+      - name: Install interactive HZ garland and Kolobok repair animation
         shell: pwsh
         run: |
           & "$env:GITHUB_WORKSPACE/overlay/hz/apply-hz-festive.ps1"

@@ -41,7 +41,7 @@ if(-not (Test-Path $CppSrc)) {
 	$CppSrc = Join-Path $Base "overlay/hz/menus_settings_hz_festive.cpp"
 }
 Copy-Item $CppSrc (Join-Path $Root "src/game/client/components/menus_settings_hz.cpp") -Force
-Write-Host "[OK] Installed menus_settings_hz.cpp (New Year v6: all 8 repo tabs + Theme tab under Dummy)."
+Write-Host "[OK] Installed HZ New Year v7 with interactive garland, clickable bulbs and Kolobok repair animation."
 
 # Global DDNet button/tab/checkbox theming inside src/game/client/components/menus.cpp
 $MenusPath = Join-Path $Root "src/game/client/components/menus.cpp"

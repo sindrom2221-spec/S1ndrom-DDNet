@@ -1,14 +1,14 @@
-/* HZ settings — New Year Winter Edition v6 for DDNet 20.3 (S1ndrom overlay).
- * Uses only verified native DDNet graphics/UI APIs (IGraphics, CUIRect, ColorRGBA).
+/* HZ settings — New Year Winter Edition v7 for DDNet 20.3 (S1ndrom overlay).
+ * Uses only verified native DDNet graphics/UI APIs (IGraphics, CUIRect, ColorRGBA, CUi).
  * Preserves 100% of overlay/hz/menus_settings_hz.cpp features, config vars and binds (0..19),
  * plus adds the Festive Theme tab right under Dummy (cl_hz_festive + cl_hz_festive_global).
  *
- * v6 highlights:
- * - Preserves all 8 repo tabs: Прицел, Защита от фриза, TAS, Движение, Внешний вид, Траектории, Дамми, ПВП-тренировка
- * - Adds 9th "Тема" tab directly under "Дамми" (index 7) to theme ALL DDNet buttons, tabs & checkboxes
- * - Preserves m_ClHookAimFovTheme, m_ClHzAvoidLookahead (1..20), binds 18/19 (pause/step),
- *   m_ClHzTrajectoryTicks, m_ClHzShotgunLaser, m_ClHzTrajectoryWidth, and PvP practice controls
- * - 4 selectable festive palettes (Рубин и золото, Ледяная аврора, Изумрудная ель, Фиалковый мороз)
+ * v7 highlights:
+ * - Realistic spring-physics pine garland reacting to cursor movement (Ui()->MouseX()/MouseY())
+ * - Clickable bulbs that shatter into glass shards when clicked
+ * - Animated "Kolobok" (DDNet Tee in Santa hat + wrench) runs along the top snow ledge,
+ *   fixes broken bulbs with golden/cyan welding sparks, celebrates, and exits offscreen
+ * - Preserves all 8 repo tabs + 9th "Тема" tab directly under "Дамми" + 4 global palettes
  */
 #include "menus.h"
 
@@ -410,8 +410,541 @@ void DrawCozyCabin(IGraphics *pGfx, vec2 BaseRight, float Scale, double Time)
 	Door.Draw(ColorRGBA(0.36f, 0.20f, 0.12f, 0.96f), IGraphics::CORNER_ALL, 1.0f);
 }
 
-void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Time)
+// Spring-physics interactive garland + popping bulbs + Kolobok repairer state
+constexpr int GARLAND_SWAGS = 3;
+constexpr int GARLAND_NODES = 37;
+constexpr int GARLAND_BULBS = 17;
+constexpr int MAX_GARLAND_FX = 80;
+
+struct SGarlandFxParticle
 {
+	int m_Kind; // 0 = glass shard, 1 = repair spark, 2 = star
+	vec2 m_Pos;
+	vec2 m_Vel;
+	float m_Life;
+	float m_MaxLife;
+	float m_Size;
+	float m_Rot;
+	float m_VRot;
+	ColorRGBA m_Color;
+	bool m_Active;
+};
+
+enum EKolobokPhase
+{
+	KOLOBOK_IDLE = 0,
+	KOLOBOK_RUN_IN,
+	KOLOBOK_REPAIR,
+	KOLOBOK_CELEBRATE,
+	KOLOBOK_RUN_OUT,
+};
+
+struct SGarlandPhysicsState
+{
+	float m_aDispX[GARLAND_NODES] = {};
+	float m_aDispY[GARLAND_NODES] = {};
+	float m_aVelX[GARLAND_NODES] = {};
+	float m_aVelY[GARLAND_NODES] = {};
+
+	bool m_aBroken[GARLAND_BULBS] = {};
+	float m_aAngle[GARLAND_BULBS] = {};
+	float m_aAngVel[GARLAND_BULBS] = {};
+	float m_aFlash[GARLAND_BULBS] = {};
+
+	int m_aQueue[GARLAND_BULBS] = {};
+	int m_QueueCount = 0;
+
+	SGarlandFxParticle m_aFx[MAX_GARLAND_FX] = {};
+	int m_NextFx = 0;
+
+	EKolobokPhase m_Phase = KOLOBOK_IDLE;
+	float m_KolobokX = -32.0f;
+	float m_Facing = 1.0f;
+	float m_WalkPhase = 0.0f;
+	float m_WrenchAngle = 0.0f;
+	float m_PhaseTimer = 0.0f;
+	float m_RepairProgress = 0.0f;
+	float m_SparkAccum = 0.0f;
+	int m_TargetBulb = -1;
+	bool m_ExitLeft = true;
+
+	double m_LastTime = -1.0;
+	vec2 m_LastMouse = vec2(0.0f, 0.0f);
+	bool m_HasLastMouse = false;
+	unsigned m_Rng = 20250101u;
+};
+
+SGarlandPhysicsState s_Garland;
+CButtonContainer s_aBulbBtns[GARLAND_BULBS];
+
+float NextGarlandRand()
+{
+	s_Garland.m_Rng = s_Garland.m_Rng * 1664525u + 1013904223u;
+	return (float)(s_Garland.m_Rng & 0x00FFFFFFu) / (float)0x01000000u;
+}
+
+bool IsSwagAnchor(int Idx)
+{
+	if(Idx <= 0 || Idx >= GARLAND_NODES - 1)
+		return true;
+	const int Step = (GARLAND_NODES - 1) / GARLAND_SWAGS;
+	return (Idx % Step) == 0;
+}
+
+vec2 GarlandBasePoint(const CUIRect &Bounds, float TGlobal)
+{
+	const float T = std::clamp(TGlobal, 0.0f, 1.0f);
+	const float Inset = 8.0f;
+	const float GW = std::max(40.0f, Bounds.w - Inset * 2.0f);
+	const float SegW = GW / GARLAND_SWAGS;
+	const int Seg = std::min(GARLAND_SWAGS - 1, (int)(T * GARLAND_SWAGS));
+	const float LT = T * GARLAND_SWAGS - Seg;
+	const float X0 = Bounds.x + Inset + Seg * SegW;
+	const float X2 = X0 + SegW;
+	const float CX = (X0 + X2) * 0.5f;
+	const float TopY = Bounds.y + 7.0f;
+	const float CY = TopY + 23.0f;
+	const float Inv = 1.0f - LT;
+	return vec2(
+		Inv * Inv * X0 + 2.0f * Inv * LT * CX + LT * LT * X2,
+		Inv * Inv * TopY + 2.0f * Inv * LT * CY + LT * LT * TopY);
+}
+
+vec2 GarlandSpringPoint(const CUIRect &Bounds, float TGlobal)
+{
+	const vec2 Base = GarlandBasePoint(Bounds, TGlobal);
+	const float T = std::clamp(TGlobal, 0.0f, 1.0f);
+	const float FIdx = T * (GARLAND_NODES - 1);
+	const int I0 = std::min(GARLAND_NODES - 1, (int)FIdx);
+	const int I1 = std::min(GARLAND_NODES - 1, I0 + 1);
+	const float A = FIdx - (float)I0;
+	const float DX = s_Garland.m_aDispX[I0] * (1.0f - A) + s_Garland.m_aDispX[I1] * A;
+	const float DY = s_Garland.m_aDispY[I0] * (1.0f - A) + s_Garland.m_aDispY[I1] * A;
+	return Base + vec2(DX, DY);
+}
+
+vec2 GarlandBulbAnchor(const CUIRect &Bounds, int BulbIdx)
+{
+	return GarlandSpringPoint(Bounds, ((float)BulbIdx + 0.5f) / GARLAND_BULBS);
+}
+
+vec2 GarlandBulbPos(const CUIRect &Bounds, int BulbIdx)
+{
+	const vec2 Anchor = GarlandBulbAnchor(Bounds, BulbIdx);
+	constexpr float CordLen = 6.5f;
+	const float Ang = s_Garland.m_aAngle[BulbIdx];
+	return Anchor + vec2(std::sin(Ang) * CordLen, std::cos(Ang) * CordLen);
+}
+
+void ApplyGarlandImpulse(float TGlobal, float Vx, float Vy, float RadiusNodes = 3.2f)
+{
+	const float Center = std::clamp(TGlobal, 0.0f, 1.0f) * (GARLAND_NODES - 1);
+	for(int i = 0; i < GARLAND_NODES; ++i)
+	{
+		if(IsSwagAnchor(i))
+			continue;
+		const float Dist = std::abs((float)i - Center);
+		if(Dist <= RadiusNodes)
+		{
+			const float W = std::cos((Dist / RadiusNodes) * (pi * 0.5f));
+			s_Garland.m_aVelX[i] += Vx * W;
+			s_Garland.m_aVelY[i] += Vy * W;
+		}
+	}
+}
+
+void SpawnGarlandFx(int Kind, vec2 Pos, int Count, const ColorRGBA &BaseColor)
+{
+	const ColorRGBA aSparks[3] = {s_Gold, ColorRGBA(1.0f, 0.96f, 0.80f, 1.0f), s_Ice};
+	for(int i = 0; i < Count; ++i)
+	{
+		const float U = NextGarlandRand();
+		const float V = NextGarlandRand();
+		const float Angle = (Kind == 0) ? (-pi * 0.15f + U * pi * 1.3f) : (U * 2.0f * pi);
+		const float Speed = (Kind == 0 ? 42.0f : 38.0f) + V * 80.0f;
+		SGarlandFxParticle &P = s_Garland.m_aFx[s_Garland.m_NextFx];
+		s_Garland.m_NextFx = (s_Garland.m_NextFx + 1) % MAX_GARLAND_FX;
+		P.m_Kind = Kind;
+		P.m_Pos = Pos;
+		P.m_Vel = vec2(std::cos(Angle) * Speed, std::sin(Angle) * Speed - (Kind == 0 ? 36.0f : 48.0f));
+		P.m_Life = 0.0f;
+		P.m_MaxLife = Kind == 0 ? (0.62f + U * 0.24f) : (Kind == 1 ? (0.35f + U * 0.18f) : 0.58f);
+		P.m_Size = Kind == 0 ? (2.4f + V * 2.0f) : (Kind == 1 ? (1.6f + V * 1.6f) : 3.0f);
+		P.m_Rot = U * 2.0f * pi;
+		P.m_VRot = (V - 0.5f) * 14.0f;
+		P.m_Color = Kind == 0 ? (i % 3 == 0 ? ColorRGBA(0.92f, 0.97f, 1.0f, 1.0f) : BaseColor) : aSparks[i % 3];
+		P.m_Active = true;
+	}
+}
+
+void EnqueueRepairBulb(int BulbIdx)
+{
+	if(s_Garland.m_TargetBulb == BulbIdx)
+		return;
+	for(int i = 0; i < s_Garland.m_QueueCount; ++i)
+	{
+		if(s_Garland.m_aQueue[i] == BulbIdx)
+			return;
+	}
+	if(s_Garland.m_QueueCount < GARLAND_BULBS)
+		s_Garland.m_aQueue[s_Garland.m_QueueCount++] = BulbIdx;
+}
+
+int PopRepairQueue()
+{
+	if(s_Garland.m_QueueCount <= 0)
+		return -1;
+	const int Head = s_Garland.m_aQueue[0];
+	for(int i = 1; i < s_Garland.m_QueueCount; ++i)
+		s_Garland.m_aQueue[i - 1] = s_Garland.m_aQueue[i];
+	s_Garland.m_QueueCount--;
+	return Head;
+}
+
+void PopGarlandBulb(const CUIRect &Bounds, int BulbIdx, const ColorRGBA &BulbColor)
+{
+	const float TBulb = ((float)BulbIdx + 0.5f) / GARLAND_BULBS;
+	const vec2 BPos = GarlandBulbPos(Bounds, BulbIdx);
+	if(s_Garland.m_aBroken[BulbIdx])
+	{
+		ApplyGarlandImpulse(TBulb, 0.0f, 52.0f, 2.8f);
+		s_Garland.m_aAngVel[BulbIdx] += (BulbIdx % 2 == 0 ? 1.0f : -1.0f) * 4.0f;
+		SpawnGarlandFx(1, BPos, 4, BulbColor);
+		EnqueueRepairBulb(BulbIdx);
+		return;
+	}
+
+	s_Garland.m_aBroken[BulbIdx] = true;
+	s_Garland.m_aFlash[BulbIdx] = 1.0f;
+	s_Garland.m_aAngVel[BulbIdx] += (NextGarlandRand() > 0.5f ? 1.0f : -1.0f) * 7.2f;
+	ApplyGarlandImpulse(TBulb, (NextGarlandRand() - 0.5f) * 32.0f, -125.0f, 3.5f);
+	SpawnGarlandFx(0, BPos, 11, BulbColor);
+	SpawnGarlandFx(1, BPos, 5, BulbColor);
+	EnqueueRepairBulb(BulbIdx);
+
+	if(s_Garland.m_Phase == KOLOBOK_IDLE || s_Garland.m_Phase == KOLOBOK_RUN_OUT || s_Garland.m_Phase == KOLOBOK_CELEBRATE)
+	{
+		const int NextIdx = (s_Garland.m_TargetBulb >= 0) ? s_Garland.m_TargetBulb : PopRepairQueue();
+		if(NextIdx >= 0)
+		{
+			const vec2 Target = GarlandBulbPos(Bounds, NextIdx);
+			if(s_Garland.m_Phase == KOLOBOK_IDLE)
+			{
+				const bool SpawnLeft = (Target.x <= Bounds.x + Bounds.w * 0.5f);
+				s_Garland.m_KolobokX = SpawnLeft ? (Bounds.x - 24.0f) : (Bounds.x + Bounds.w + 24.0f);
+				s_Garland.m_ExitLeft = SpawnLeft;
+			}
+			s_Garland.m_TargetBulb = NextIdx;
+			s_Garland.m_Phase = KOLOBOK_RUN_IN;
+			s_Garland.m_RepairProgress = 0.0f;
+			s_Garland.m_PhaseTimer = 0.0f;
+			s_Garland.m_Facing = (Target.x >= s_Garland.m_KolobokX) ? 1.0f : -1.0f;
+		}
+	}
+}
+
+void StepGarlandPhysics(const CUIRect &Bounds, double Now, vec2 MousePos, vec2 MouseVel, bool MouseNear)
+{
+	float Dt = 0.016f;
+	if(s_Garland.m_LastTime >= 0.0)
+		Dt = std::clamp((float)(Now - s_Garland.m_LastTime), 0.001f, 0.05f);
+	s_Garland.m_LastTime = Now;
+
+	const float Breeze = std::sin((float)Now * 1.45f) * 6.2f;
+	constexpr int Substeps = 2;
+	const float SubDt = Dt / (float)Substeps;
+	for(int s = 0; s < Substeps; ++s)
+	{
+		for(int i = 0; i < GARLAND_NODES; ++i)
+		{
+			if(IsSwagAnchor(i))
+			{
+				s_Garland.m_aDispX[i] = 0.0f;
+				s_Garland.m_aDispY[i] = 0.0f;
+				s_Garland.m_aVelX[i] = 0.0f;
+				s_Garland.m_aVelY[i] = 0.0f;
+				continue;
+			}
+			const float DX = s_Garland.m_aDispX[i];
+			const float DY = s_Garland.m_aDispY[i];
+			const float LDX = s_Garland.m_aDispX[i - 1];
+			const float RDX = s_Garland.m_aDispX[i + 1];
+			const float LDY = s_Garland.m_aDispY[i - 1];
+			const float RDY = s_Garland.m_aDispY[i + 1];
+
+			float AX = -72.0f * DX + 130.0f * (LDX + RDX - 2.0f * DX) - 4.6f * s_Garland.m_aVelX[i] + Breeze;
+			float AY = -72.0f * DY + 130.0f * (LDY + RDY - 2.0f * DY) - 4.6f * s_Garland.m_aVelY[i];
+
+			if(MouseNear)
+			{
+				const vec2 Base = GarlandBasePoint(Bounds, (float)i / (GARLAND_NODES - 1));
+				const vec2 Diff = (Base + vec2(DX, DY)) - MousePos;
+				const float Dist = std::hypot(Diff.x, Diff.y);
+				if(Dist < 54.0f && Dist > 0.01f)
+				{
+					const float Push = (1.0f - Dist / 54.0f) * (1.0f - Dist / 54.0f);
+					const float Boost = std::min(2.4f, 0.5f + std::hypot(MouseVel.x, MouseVel.y) * 0.004f);
+					AX += (MouseVel.x * 0.14f + (Diff.x / Dist) * 130.0f) * Push * Boost;
+					AY += (MouseVel.y * 0.14f + (Diff.y / Dist) * 150.0f) * Push * Boost;
+				}
+			}
+			s_Garland.m_aVelX[i] += AX * SubDt;
+			s_Garland.m_aVelY[i] += AY * SubDt;
+			s_Garland.m_aDispX[i] = std::clamp(DX + s_Garland.m_aVelX[i] * SubDt, -18.0f, 18.0f);
+			s_Garland.m_aDispY[i] = std::clamp(DY + s_Garland.m_aVelY[i] * SubDt, -20.0f, 22.0f);
+		}
+	}
+
+	for(int i = 0; i < GARLAND_BULBS; ++i)
+	{
+		if(s_Garland.m_aFlash[i] > 0.0f)
+			s_Garland.m_aFlash[i] = std::max(0.0f, s_Garland.m_aFlash[i] - Dt * 2.1f);
+		const int NIdx = std::min(GARLAND_NODES - 1, (int)std::round((((float)i + 0.5f) / GARLAND_BULBS) * (GARLAND_NODES - 1)));
+		float Torque = -s_Garland.m_aVelX[NIdx] * 0.032f;
+		if(MouseNear)
+		{
+			const vec2 BPos = GarlandBulbPos(Bounds, i);
+			const float Dist = std::hypot(BPos.x - MousePos.x, BPos.y - MousePos.y);
+			if(Dist < 42.0f)
+			{
+				const float Push = 1.0f - Dist / 42.0f;
+				const float Dir = BPos.x >= MousePos.x ? 1.0f : -1.0f;
+				Torque += (Dir * 24.0f + MouseVel.x * 0.11f) * Push;
+			}
+		}
+		const float Acc = -26.0f * std::sin(s_Garland.m_aAngle[i]) - 2.8f * s_Garland.m_aAngVel[i] + Torque;
+		s_Garland.m_aAngVel[i] += Acc * Dt;
+		s_Garland.m_aAngle[i] = std::clamp(s_Garland.m_aAngle[i] + s_Garland.m_aAngVel[i] * Dt, -0.85f, 0.85f);
+	}
+
+	for(int i = 0; i < MAX_GARLAND_FX; ++i)
+	{
+		SGarlandFxParticle &P = s_Garland.m_aFx[i];
+		if(!P.m_Active)
+			continue;
+		P.m_Life += Dt;
+		if(P.m_Life >= P.m_MaxLife)
+		{
+			P.m_Active = false;
+			continue;
+		}
+		P.m_Vel.y += (P.m_Kind == 0 ? 220.0f : 165.0f) * Dt;
+		P.m_Pos += P.m_Vel * Dt;
+		P.m_Rot += P.m_VRot * Dt;
+	}
+
+	const float RunSpeed = std::max(145.0f, Bounds.w * 0.25f);
+	if(s_Garland.m_Phase == KOLOBOK_RUN_IN)
+	{
+		if(s_Garland.m_TargetBulb < 0)
+			s_Garland.m_TargetBulb = PopRepairQueue();
+		if(s_Garland.m_TargetBulb < 0)
+		{
+			s_Garland.m_Phase = KOLOBOK_RUN_OUT;
+			s_Garland.m_ExitLeft = (s_Garland.m_KolobokX < Bounds.x + Bounds.w * 0.5f);
+		}
+		else
+		{
+			const vec2 Target = GarlandBulbPos(Bounds, s_Garland.m_TargetBulb);
+			const float DX = Target.x - s_Garland.m_KolobokX;
+			if(std::abs(DX) <= 6.0f)
+			{
+				s_Garland.m_KolobokX = Target.x;
+				s_Garland.m_Phase = KOLOBOK_REPAIR;
+				s_Garland.m_PhaseTimer = 0.0f;
+				s_Garland.m_RepairProgress = 0.0f;
+				s_Garland.m_SparkAccum = 0.0f;
+				s_Garland.m_Facing = (Target.x >= Bounds.x + Bounds.w * 0.5f) ? -1.0f : 1.0f;
+			}
+			else
+			{
+				s_Garland.m_Facing = DX > 0.0f ? 1.0f : -1.0f;
+				s_Garland.m_KolobokX += s_Garland.m_Facing * std::min(std::abs(DX), RunSpeed * Dt);
+				s_Garland.m_WalkPhase += Dt * 13.0f;
+				s_Garland.m_WrenchAngle = std::sin(s_Garland.m_WalkPhase) * 0.22f;
+			}
+		}
+	}
+	else if(s_Garland.m_Phase == KOLOBOK_REPAIR)
+	{
+		const int Idx = s_Garland.m_TargetBulb;
+		if(Idx < 0 || Idx >= GARLAND_BULBS)
+		{
+			s_Garland.m_Phase = KOLOBOK_CELEBRATE;
+			s_Garland.m_PhaseTimer = 0.0f;
+		}
+		else
+		{
+			const vec2 Target = GarlandBulbPos(Bounds, Idx);
+			s_Garland.m_KolobokX += (Target.x - s_Garland.m_KolobokX) * std::min(1.0f, Dt * 12.0f);
+			s_Garland.m_PhaseTimer += Dt;
+			s_Garland.m_RepairProgress = std::min(1.0f, s_Garland.m_PhaseTimer / 0.92f);
+			s_Garland.m_WrenchAngle = std::sin(s_Garland.m_PhaseTimer * 24.0f) * 0.72f;
+			s_Garland.m_WalkPhase += Dt * 4.0f;
+
+			const int TugNode = std::clamp((int)std::round((((float)Idx + 0.5f) / GARLAND_BULBS) * (GARLAND_NODES - 1)), 1, GARLAND_NODES - 2);
+			s_Garland.m_aVelY[TugNode] += std::sin(s_Garland.m_PhaseTimer * 24.0f) * 18.0f * Dt;
+
+			s_Garland.m_SparkAccum += Dt;
+			while(s_Garland.m_SparkAccum >= 0.095f)
+			{
+				s_Garland.m_SparkAccum -= 0.095f;
+				SpawnGarlandFx(1, Target + vec2(0.0f, -2.0f), 3, s_Gold);
+			}
+
+			if(s_Garland.m_RepairProgress >= 1.0f)
+			{
+				s_Garland.m_aBroken[Idx] = false;
+				s_Garland.m_aFlash[Idx] = 1.0f;
+				s_Garland.m_aAngVel[Idx] += (Idx % 2 == 0 ? 1.0f : -1.0f) * 3.6f;
+				ApplyGarlandImpulse(((float)Idx + 0.5f) / GARLAND_BULBS, 0.0f, -85.0f, 2.8f);
+				SpawnGarlandFx(2, Target, 7, s_Gold);
+				s_Garland.m_TargetBulb = PopRepairQueue();
+				s_Garland.m_PhaseTimer = 0.0f;
+				if(s_Garland.m_TargetBulb >= 0)
+				{
+					s_Garland.m_Phase = KOLOBOK_RUN_IN;
+					s_Garland.m_RepairProgress = 0.0f;
+				}
+				else
+				{
+					s_Garland.m_Phase = KOLOBOK_CELEBRATE;
+					s_Garland.m_RepairProgress = 1.0f;
+				}
+			}
+		}
+	}
+	else if(s_Garland.m_Phase == KOLOBOK_CELEBRATE)
+	{
+		s_Garland.m_PhaseTimer += Dt;
+		s_Garland.m_WrenchAngle = -0.6f + std::sin(s_Garland.m_PhaseTimer * 18.0f) * 0.35f;
+		if(s_Garland.m_PhaseTimer >= 0.38f)
+		{
+			s_Garland.m_TargetBulb = PopRepairQueue();
+			s_Garland.m_PhaseTimer = 0.0f;
+			if(s_Garland.m_TargetBulb >= 0)
+			{
+				s_Garland.m_Phase = KOLOBOK_RUN_IN;
+				s_Garland.m_RepairProgress = 0.0f;
+			}
+			else
+			{
+				s_Garland.m_ExitLeft = (s_Garland.m_KolobokX <= Bounds.x + Bounds.w * 0.5f);
+				s_Garland.m_Phase = KOLOBOK_RUN_OUT;
+			}
+		}
+	}
+	else if(s_Garland.m_Phase == KOLOBOK_RUN_OUT)
+	{
+		const float ExitX = s_Garland.m_ExitLeft ? (Bounds.x - 32.0f) : (Bounds.x + Bounds.w + 32.0f);
+		const float DX = ExitX - s_Garland.m_KolobokX;
+		s_Garland.m_Facing = DX >= 0.0f ? 1.0f : -1.0f;
+		s_Garland.m_KolobokX += s_Garland.m_Facing * RunSpeed * Dt;
+		s_Garland.m_WalkPhase += Dt * 13.0f;
+		s_Garland.m_WrenchAngle = std::sin(s_Garland.m_WalkPhase) * 0.18f;
+		if((s_Garland.m_ExitLeft && s_Garland.m_KolobokX <= Bounds.x - 30.0f) || (!s_Garland.m_ExitLeft && s_Garland.m_KolobokX >= Bounds.x + Bounds.w + 30.0f))
+		{
+			s_Garland.m_Phase = KOLOBOK_IDLE;
+			s_Garland.m_PhaseTimer = 0.0f;
+			s_Garland.m_RepairProgress = 0.0f;
+		}
+	}
+}
+
+void DrawKolobokTee(IGraphics *pGfx, const CUIRect &Bounds)
+{
+	if(s_Garland.m_Phase == KOLOBOK_IDLE)
+		return;
+	const float LedgeY = Bounds.y + 40.0f;
+	float Hop = 0.0f;
+	if(s_Garland.m_Phase == KOLOBOK_RUN_IN || s_Garland.m_Phase == KOLOBOK_RUN_OUT)
+		Hop = std::abs(std::sin(s_Garland.m_WalkPhase)) * 5.0f;
+	else if(s_Garland.m_Phase == KOLOBOK_CELEBRATE)
+		Hop = std::abs(std::sin((s_Garland.m_PhaseTimer / 0.38f) * pi * 2.0f)) * 8.0f;
+	else
+		Hop = std::abs(std::sin(s_Garland.m_WalkPhase)) * 1.1f;
+
+	const vec2 Center(s_Garland.m_KolobokX, LedgeY - 12.0f - Hop);
+	const float Radius = 10.0f;
+	const float Facing = s_Garland.m_Facing;
+	const ColorRGBA Outline(0.08f, 0.09f, 0.12f, 1.0f);
+	const ColorRGBA BodyGold(0.98f, 0.76f, 0.18f, 1.0f);
+	const ColorRGBA FootGold(0.92f, 0.60f, 0.08f, 1.0f);
+
+	// Ledge shadow
+	DrawCircle(pGfx, vec2(Center.x, LedgeY + 1.0f), std::max(5.0f, 9.5f - Hop * 0.4f), ColorRGBA(0.02f, 0.05f, 0.10f, 0.35f), 10);
+
+	// Walking feet
+	const float FootSwing = (s_Garland.m_Phase == KOLOBOK_RUN_IN || s_Garland.m_Phase == KOLOBOK_RUN_OUT) ? std::sin(s_Garland.m_WalkPhase) * 4.8f : 0.0f;
+	DrawCircle(pGfx, Center + vec2(-FootSwing * 0.6f - 3.0f * Facing, 9.8f), 3.6f, Outline, 8);
+	DrawCircle(pGfx, Center + vec2(-FootSwing * 0.6f - 3.0f * Facing, 9.8f), 2.6f, FootGold, 8);
+
+	// Round Tee body ("Колобок")
+	DrawCircle(pGfx, Center, Radius + 1.5f, Outline, 16);
+	DrawCircle(pGfx, Center, Radius, BodyGold, 16);
+	DrawCircle(pGfx, Center + vec2(-2.6f, -3.2f), Radius * 0.52f, ColorRGBA(1.0f, 0.94f, 0.68f, 0.72f), 10);
+
+	// Eyes
+	const float EyeX = Facing * 2.8f;
+	const float EyeY = (s_Garland.m_Phase == KOLOBOK_REPAIR) ? -1.4f : -0.6f;
+	for(int e = -1; e <= 1; e += 2)
+	{
+		const vec2 EP = Center + vec2(EyeX + (float)e * 2.3f, EyeY);
+		DrawCircle(pGfx, EP, 2.2f, Outline, 8);
+		DrawCircle(pGfx, EP, 1.7f, ColorRGBA(1.0f, 1.0f, 1.0f, 1.0f), 8);
+		DrawCircle(pGfx, EP + vec2(Facing * 0.4f, s_Garland.m_Phase == KOLOBOK_REPAIR ? -0.5f : 0.0f), 0.9f, Outline, 6);
+	}
+
+	// Front foot
+	DrawCircle(pGfx, Center + vec2(FootSwing + 3.0f * Facing, 10.2f), 3.8f, Outline, 8);
+	DrawCircle(pGfx, Center + vec2(FootSwing + 3.0f * Facing, 10.2f), 2.8f, BodyGold, 8);
+
+	// Red Santa Hat
+	pGfx->TextureClear();
+	pGfx->QuadsBegin();
+	pGfx->SetColor(s_Crimson);
+	const IGraphics::CFreeformItem HatCone(
+		Center + vec2(-8.5f, -7.8f),
+		Center + vec2(8.5f, -7.8f),
+		Center + vec2(-Facing * 9.5f, -18.0f),
+		Center + vec2(-Facing * 3.0f, -17.5f));
+	pGfx->QuadsDrawFreeform(&HatCone, 1);
+	pGfx->QuadsEnd();
+	CUIRect Brim = {Center.x - 9.0f, Center.y - 10.0f, 18.0f, 3.8f};
+	Brim.Draw(s_Snow, IGraphics::CORNER_ALL, 1.8f);
+	DrawCircle(pGfx, Center + vec2(-Facing * 9.5f, -17.8f), 2.6f, s_Snow, 8);
+
+	// Wrench in hand
+	const vec2 Hand = Center + vec2(Facing * 7.8f, 1.5f);
+	const float WrenchAng = Facing * ((s_Garland.m_Phase == KOLOBOK_REPAIR ? -0.95f : -0.35f) + s_Garland.m_WrenchAngle);
+	const vec2 Tip = Hand + vec2(std::sin(WrenchAng) * 11.5f, -std::cos(WrenchAng) * 11.5f);
+	pGfx->TextureClear();
+	pGfx->LinesBegin();
+	pGfx->SetColor(ColorRGBA(0.80f, 0.85f, 0.92f, 1.0f));
+	const IGraphics::CLineItem Shaft(Hand, Tip);
+	pGfx->LinesDraw(&Shaft, 1);
+	pGfx->LinesEnd();
+	DrawCircle(pGfx, Tip, 2.7f, ColorRGBA(0.80f, 0.85f, 0.92f, 1.0f), 8);
+	DrawCircle(pGfx, Tip, 1.2f, Outline, 6);
+	DrawCircle(pGfx, Hand, 2.8f, BodyGold, 8);
+}
+
+void DrawFestiveSnowAndGarland(IGraphics *pGfx, CUi *pUi, const CUIRect &Bounds, double Time)
+{
+	const vec2 MousePos(pUi->MouseX(), pUi->MouseY());
+	vec2 MouseVel(0.0f, 0.0f);
+	if(s_Garland.m_HasLastMouse && s_Garland.m_LastTime >= 0.0)
+	{
+		const float DtPtr = std::max(0.008f, (float)(Time - s_Garland.m_LastTime));
+		MouseVel = vec2(
+			std::clamp((MousePos.x - s_Garland.m_LastMouse.x) / DtPtr, -1200.0f, 1200.0f),
+			std::clamp((MousePos.y - s_Garland.m_LastMouse.y) / DtPtr, -1200.0f, 1200.0f));
+	}
+	s_Garland.m_LastMouse = MousePos;
+	s_Garland.m_HasLastMouse = true;
+	const bool MouseNearGarland = (MousePos.x >= Bounds.x - 20.0f && MousePos.x <= Bounds.x + Bounds.w + 20.0f && MousePos.y >= Bounds.y - 20.0f && MousePos.y <= Bounds.y + 90.0f);
+	StepGarlandPhysics(Bounds, Time, MousePos, MouseVel, MouseNearGarland);
+
 	// 1. Soft horizontal aurora ribbons
 	const float Shift = std::sin((float)Time * 0.42f) * 28.0f;
 	DrawSoftGlow(pGfx, vec2(Bounds.x + Bounds.w * 0.26f + Shift, Bounds.y + Bounds.h * 0.15f), Bounds.w * 0.36f, Bounds.h * 0.22f, ColorRGBA(0.06f, 0.72f, 0.51f, 0.14f), 14, 22);
@@ -501,32 +1034,14 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 		}
 	}
 
-	// 6. Lush evergreen pine garland with fanning twigs & holly berries
-	constexpr int Swags = 3;
-	const float Inset = 8.0f;
-	const float GW = Bounds.w - Inset * 2.0f;
-	const float SegW = GW / Swags;
-	auto WirePt = [&](float TGlobal) {
-		const int Seg = std::min(Swags - 1, (int)(TGlobal * Swags));
-		const float LT = TGlobal * Swags - Seg;
-		const float X0 = Bounds.x + Inset + Seg * SegW;
-		const float X2 = X0 + SegW;
-		const float CX = (X0 + X2) * 0.5f;
-		const float TopY = Bounds.y + 7.0f;
-		const float CY = TopY + 23.0f;
-		const float Inv = 1.0f - LT;
-		return vec2(
-			Inv * Inv * X0 + 2.0f * Inv * LT * CX + LT * LT * X2,
-			Inv * Inv * TopY + 2.0f * Inv * LT * CY + LT * LT * TopY);
-	};
-
+	// 6. Physics-driven lush evergreen pine garland with fanning twigs & holly berries
 	pGfx->TextureClear();
 	pGfx->LinesBegin();
 	constexpr int NeedleSteps = 58;
 	for(int i = 0; i < NeedleSteps; ++i)
 	{
-		const vec2 A = WirePt((float)i / NeedleSteps);
-		const vec2 B = WirePt((float)(i + 1) / NeedleSteps);
+		const vec2 A = GarlandSpringPoint(Bounds, (float)i / NeedleSteps);
+		const vec2 B = GarlandSpringPoint(Bounds, (float)(i + 1) / NeedleSteps);
 		pGfx->SetColor(s_PineDark);
 		const IGraphics::CLineItem aWire[3] = {
 			IGraphics::CLineItem(A, B),
@@ -544,7 +1059,7 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 
 	for(int i = 0; i < 6; ++i)
 	{
-		const vec2 BP = WirePt(((float)i + 0.5f) / 6.0f) + vec2(0.0f, 2.0f);
+		const vec2 BP = GarlandSpringPoint(Bounds, ((float)i + 0.5f) / 6.0f) + vec2(0.0f, 2.0f);
 		DrawCircle(pGfx, BP + vec2(-2.2f, 0.0f), 1.6f, s_Crimson, 8);
 		DrawCircle(pGfx, BP + vec2(2.2f, 0.0f), 1.6f, s_Crimson, 8);
 		DrawCircle(pGfx, BP + vec2(0.0f, -2.0f), 1.6f, s_Red, 8);
@@ -586,30 +1101,64 @@ void DrawFestiveSnowAndGarland(IGraphics *pGfx, const CUIRect &Bounds, double Ti
 	}
 	pGfx->QuadsEnd();
 
-	// 9. Chasing soft multi-layer fairy lights
-	constexpr int Bulbs = 17;
+	// 9. Interactive swinging fairy bulbs (clickable to pop -> Kolobok repairs!)
 	const ColorRGBA aPalette[4] = {s_Red, s_Gold, s_Emerald, s_Ice};
-	for(int i = 0; i < Bulbs; ++i)
+	for(int i = 0; i < GARLAND_BULBS; ++i)
 	{
-		const vec2 Pt = WirePt(((float)i + 0.5f) / Bulbs);
+		const vec2 BulbPos = GarlandBulbPos(Bounds, i);
 		const ColorRGBA Base = aPalette[i % 4];
-		const float Phase = (float)Time * 2.8f - (float)i * 0.55f;
-		const float Twinkle = 0.50f + 0.50f * (0.5f + 0.5f * std::sin(Phase));
-		const vec2 BulbPos = Pt + vec2(0.0f, 6.0f);
-		DrawSoftGlow(pGfx, BulbPos, 14.0f, 14.0f, Base.WithAlpha(0.36f * Twinkle), 7, 14);
-		DrawCircle(pGfx, BulbPos, 3.7f, Base.WithAlpha(0.96f * Twinkle), 10);
-		DrawCircle(pGfx, BulbPos + vec2(-1.0f, -1.0f), 1.0f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.90f * Twinkle), 6);
+		CUIRect Hit = {BulbPos.x - 9.0f, BulbPos.y - 9.0f, 18.0f, 18.0f};
+		if(pUi->DoButtonLogic(&s_aBulbBtns[i], 0, &Hit, BUTTONFLAG_LEFT))
+		{
+			PopGarlandBulb(Bounds, i, Base);
+			SpawnSparkleBurst(BulbPos, Time);
+		}
+		if(s_Garland.m_aBroken[i])
+		{
+			DrawCircle(pGfx, BulbPos + vec2(0.0f, -1.5f), 2.5f, ColorRGBA(0.10f, 0.14f, 0.20f, 0.96f), 8);
+			pGfx->TextureClear();
+			pGfx->LinesBegin();
+			pGfx->SetColor(ColorRGBA(1.0f, 0.72f, 0.35f, 0.75f));
+			const IGraphics::CLineItem Fil(BulbPos + vec2(-0.8f, -1.5f), BulbPos + vec2(0.8f, 2.2f));
+			pGfx->LinesDraw(&Fil, 1);
+			pGfx->LinesEnd();
+		}
+		else
+		{
+			const float Phase = (float)Time * 2.8f - (float)i * 0.55f;
+			const float Twinkle = 0.52f + 0.48f * (0.5f + 0.5f * std::sin(Phase));
+			const float Boost = 1.0f + s_Garland.m_aFlash[i] * 0.85f;
+			DrawSoftGlow(pGfx, BulbPos, 14.0f * Boost, 14.0f * Boost, Base.WithAlpha(std::min(0.80f, 0.36f * Twinkle * Boost)), 7, 14);
+			DrawCircle(pGfx, BulbPos, 3.8f, Base.WithAlpha(std::min(1.0f, 0.96f * Twinkle * Boost)), 10);
+			DrawCircle(pGfx, BulbPos + vec2(-1.0f, -1.0f), 1.05f, ColorRGBA(1.0f, 1.0f, 1.0f, 0.90f * Twinkle), 6);
+		}
 	}
 
 	// 10. Velvet bows at inner swag peaks
-	DrawVelvetBow(pGfx, WirePt(1.0f / 3.0f) + vec2(0.0f, 1.5f));
-	DrawVelvetBow(pGfx, WirePt(2.0f / 3.0f) + vec2(0.0f, 1.5f));
+	DrawVelvetBow(pGfx, GarlandSpringPoint(Bounds, 1.0f / 3.0f) + vec2(0.0f, 1.5f));
+	DrawVelvetBow(pGfx, GarlandSpringPoint(Bounds, 2.0f / 3.0f) + vec2(0.0f, 1.5f));
 
 	// 11. Three hanging corner baubles
-	const float Sway = std::sin((float)Time * 1.45f) * 2.2f;
+	const float Sway = std::sin((float)Time * 1.45f) * 2.2f + (MouseNearGarland ? std::clamp(MouseVel.x * 0.006f, -5.0f, 5.0f) : 0.0f);
 	DrawBauble(pGfx, vec2(Bounds.x + 18.0f, Bounds.y + 8.0f), 17.0f, 6.2f, Sway, s_Red);
 	DrawBauble(pGfx, vec2(Bounds.x + Bounds.w - 18.0f, Bounds.y + 8.0f), 17.0f, 6.2f, -Sway, s_Gold);
 	DrawBauble(pGfx, vec2(Bounds.x + Bounds.w - 40.0f, Bounds.y + 10.0f), 11.0f, 4.8f, Sway * 0.8f, s_Emerald);
+
+	// 11b. Glass shards, sparks & celebration stars
+	for(int i = 0; i < MAX_GARLAND_FX; ++i)
+	{
+		const SGarlandFxParticle &P = s_Garland.m_aFx[i];
+		if(!P.m_Active)
+			continue;
+		const float A = std::max(0.0f, 1.0f - P.m_Life / P.m_MaxLife);
+		if(P.m_Kind == 2)
+			DrawStar4(pGfx, P.m_Pos, P.m_Size, P.m_Color.WithAlpha(A));
+		else
+			DrawCircle(pGfx, P.m_Pos, P.m_Size, P.m_Color.WithAlpha(A), 6);
+	}
+
+	// 11c. Kolobok Tee mechanic repairing broken bulbs along the snow ledge
+	DrawKolobokTee(pGfx, Bounds);
 
 	// 12. Golden filigree corners
 	pGfx->TextureClear();
@@ -657,7 +1206,7 @@ void CMenus::RenderSettingsHZ(CUIRect MainView)
 		MainView.Draw(ColorRGBA(1.0f, 0.85f, 0.45f, 0.28f), IGraphics::CORNER_ALL, 9.0f);
 		MainView.Margin(1.0f, &MainView);
 		MainView.Draw(s_BgMidnight, IGraphics::CORNER_ALL, 8.0f);
-		DrawFestiveSnowAndGarland(Graphics(), MainView, Now);
+		DrawFestiveSnowAndGarland(Graphics(), Ui(), MainView, Now);
 		MainView.Margin(14.0f, &MainView);
 		MainView.HSplitTop(28.0f, nullptr, &MainView);
 	}
