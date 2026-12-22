@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #050f1c;
+    color: #f4f8ff;
+    font-family: "Trebuchet MS", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+}
+
+/* Twinkling fairy lights & stars */
+@keyframes twinkle-a {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.36; transform: scale(0.9); }
+}
+@keyframes twinkle-b {
+  0%, 100% { opacity: 0.42; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+@keyframes twinkle-c {
+  0%, 100% { opacity: 0.92; transform: scale(1); }
+  30% { opacity: 0.3; transform: scale(0.88); }
+  68% { opacity: 1; transform: scale(1.07); }
+}
+
+@keyframes star-pulse {
+  0%, 100% { opacity: 0.95; transform: scale(1) rotate(0deg); }
+  50% { opacity: 0.45; transform: scale(0.72) rotate(12deg); }
+}
+
+@keyframes bulb-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@keyframes tree-sway {
+  0%, 100% { transform: rotate(-0.6deg); }
+  50% { transform: rotate(0.6deg); }
+}
+
+/* Aurora borealis undulating waves */
+@keyframes aurora-drift-1 {
+  0%, 100% { transform: translateX(-6%) translateY(0%) skewX(-14deg) scaleY(1); opacity: 0.55; }
+  50% { transform: translateX(6%) translateY(4%) skewX(-6deg) scaleY(1.16); opacity: 0.82; }
+}
+@keyframes aurora-drift-2 {
+  0%, 100% { transform: translateX(7%) translateY(2%) skewX(12deg) scaleY(1.08); opacity: 0.42; }
+  50% { transform: translateX(-5%) translateY(-3%) skewX(4deg) scaleY(0.92); opacity: 0.68; }
+}
+
+@keyframes icicle-glint {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+@keyframes cursor-flake {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% + 22px)) scale(0.25) rotate(95deg); }
+}
+
+.festive-bulb-a { animation: twinkle-a 2.1s ease-in-out infinite; transform-origin: center; }
+.festive-bulb-b { animation: twinkle-b 2.6s ease-in-out infinite; transform-origin: center; }
+.festive-bulb-c { animation: twinkle-c 3.0s ease-in-out infinite; transform-origin: center; }
+.festive-star { animation: star-pulse 2.8s ease-in-out infinite; transform-origin: center; }
+.festive-garland-sway { animation: bulb-sway 5.2s ease-in-out infinite; transform-origin: top center; }
+.festive-tree-sway { animation: tree-sway 6.4s ease-in-out infinite; transform-origin: bottom center; }
+.aurora-wave-1 { animation: aurora-drift-1 14s ease-in-out infinite; }
+.aurora-wave-2 { animation: aurora-drift-2 18s ease-in-out infinite; }
+.icicle-glint { animation: icicle-glint 3.4s ease-in-out infinite; }
+.cursor-flake { animation: cursor-flake 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+/* Rich festive button shimmer + lift + warm rim glow */
+.festive-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 190ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 190ms ease,
+    border-color 190ms ease,
+    box-shadow 190ms ease,
+    color 190ms ease;
+}
+
+.festive-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 232, 165, 0.24) 45%,
+    rgba(255, 255, 255, 0.38) 50%,
+    rgba(255, 213, 107, 0.2) 55%,
+    transparent 76%
+  );
+  transform: translateX(-135%);
+  pointer-events: none;
+}
+
+.festive-btn:hover::after {
+  transform: translateX(135%);
+  transition: transform 640ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.festive-btn:hover {
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 6px 18px rgba(255, 213, 107, 0.2),
+    0 0 0 1px rgba(255, 232, 165, 0.34);
+}
+
+.festive-btn:active {
+  transform: translateY(0px) scale(0.968);
+}
+
+.festive-btn-active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 220, 0.45),
+    0 0 20px rgba(225, 29, 72, 0.42),
+    0 0 6px rgba(255, 213, 107, 0.48);
+}
+
+/* Candy-cane & gold shimmer slider */
+@keyframes candy-shift {
+  0% { background-position: 0 0; }
+  100% { background-position: 28px 0; }
+}
+
+.festive-slider-fill {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(225, 29, 72, 0.92),
+    rgba(225, 29, 72, 0.92) 7px,
+    rgba(255, 213, 107, 0.82) 7px,
+    rgba(255, 213, 107, 0.82) 14px
+  );
+  background-size: 28px 28px;
+  animation: candy-shift 1.5s linear infinite;
+  box-shadow: 0 0 12px rgba(255, 190, 90, 0.38);
+}
+
+/* Checkmark festive spring */
+@keyframes check-pop {
+  0% { transform: scale(0.35) rotate(-22deg); opacity: 0; }
+  62% { transform: scale(1.22) rotate(5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.festive-check-pop {
+  animation: check-pop 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Click sparkle particles */
+@keyframes sparkle-burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(0px, 0px) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(0.15);
+  }
+}
+.festive-sparkle {
+  animation: sparkle-burst 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Warm golden listening glow */
+@keyframes listen-glow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 213, 107, 0.65), 0 0 14px rgba(255, 213, 107, 0.36); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 245, 200, 1), 0 0 26px rgba(255, 213, 107, 0.68); }
+}
+.festive-listening {
+  animation: listen-glow 1.1s ease-in-out infinite;
+}
+
+/* Custom winter scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(5, 15, 28, 0.5);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(255, 213, 107, 0.45), rgba(225, 29, 72, 0.4));
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(255, 213, 107, 0.72), rgba(225, 29, 72, 0.65));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-bulb-a,
+  .festive-bulb-b,
+  .festive-bulb-c,
+  .festive-star,
+  .festive-garland-sway,
+  .festive-tree-sway,
+  .aurora-wave-1,
+  .aurora-wave-2,
+  .icicle-glint,
+  .cursor-flake,
+  .festive-slider-fill,
+  .festive-listening,
+  .festive-sparkle {
+    animation: none !important;
+  }
+}
