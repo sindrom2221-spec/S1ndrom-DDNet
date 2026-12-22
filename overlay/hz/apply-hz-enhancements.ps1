@@ -26,7 +26,8 @@ $NewSettings = @(
 	@{ Name = "ClHookAimFovTheme"; Line = 'MACRO_CONFIG_INT(ClHookAimFovTheme, cl_hook_aim_fov_theme, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "FOV sector color theme: cyan, winter, amber, violet")' },
 	@{ Name = "ClHzPvpPractice"; Line = 'MACRO_CONFIG_INT(ClHzPvpPractice, cl_hz_pvp_practice, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual PvP practice visual aids")' },
 	@{ Name = "ClHzPvpDistance"; Line = 'MACRO_CONFIG_INT(ClHzPvpDistance, cl_hz_pvp_distance, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show distance to nearest other player in PvP practice")' },
-	@{ Name = "ClHzPvpHookLine"; Line = 'MACRO_CONFIG_INT(ClHzPvpHookLine, cl_hz_pvp_hook_line, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual hook direction and reach in PvP practice")' }
+	@{ Name = "ClHzPvpHookLine"; Line = 'MACRO_CONFIG_INT(ClHzPvpHookLine, cl_hz_pvp_hook_line, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show manual hook direction and reach in PvP practice")' },
+	@{ Name = "ClHzPvpAntiHook"; Line = 'MACRO_CONFIG_INT(ClHzPvpAntiHook, cl_hz_pvp_antihook, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Automatically dodge incoming enemy hooks in PvP practice")' }
 )
 foreach($Setting in $NewSettings) {
 	if($Config.Contains($Setting.Name)) {
@@ -105,6 +106,9 @@ $ControlsPath = Join-Path $Root "src/game/client/components/controls.cpp"
 $Controls = Read-Utf8 $ControlsPath
 if(-not $Controls.Contains("#include <base/str.h>")) {
 	$Controls = Replace-Once $Controls "#include <base/mem.h>" ("#include <base/mem.h>" + $NL + "#include <base/str.h>") "PvP training text formatting include"
+}
+if(-not $Controls.Contains("#include <cmath>")) {
+	$Controls = Replace-Once $Controls "#include <algorithm>" ("#include <algorithm>" + $NL + "#include <cmath>") "AntiHook math include"
 }
 if(-not $Controls.Contains("#include <engine/textrender.h>")) {
 	$Controls = Replace-Once $Controls "#include <engine/shared/config.h>" ("#include <engine/shared/config.h>" + $NL + "#include <engine/textrender.h>") "PvP training text rendering include"
@@ -428,6 +432,79 @@ if($Controls.Contains("// TAS playback is visible and test-mode gated.")) {
 	$AssistIndent = $AssistPairMatches[0].Groups[1].Value
 	$AssistNewAtIndent = [regex]::Replace($AssistNew, '(?m)^\t\t', $AssistIndent)
 	$Controls = Replace-Once $Controls $AssistPairMatches[0].Value $AssistNewAtIndent "TAS input capture and playback"
+}
+
+# PvP AntiHook predicts nearby flying enemy hooks and only changes local movement input.
+if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
+	$AntiHookCode = @'
+		// S1ndrom PvP AntiHook: dodge when a flying enemy hook is on a collision course.
+		if(g_Config.m_ClHzPvpAntiHook && GameClient()->m_Snap.m_pLocalCharacter &&
+			!GameClient()->m_Snap.m_SpecInfo.m_Active)
+		{
+			const int LocalId = GameClient()->m_Snap.m_LocalClientId;
+			if(LocalId >= 0 && LocalId < MAX_CLIENTS)
+			{
+				const vec2 LocalPos = GameClient()->m_PredictedChar.m_Pos;
+				float NearestAlong = 260.0f;
+				vec2 ThreatDirection(0.0f, 0.0f);
+				float ThreatSide = 0.0f;
+				bool ThreatFound = false;
+				for(int ClientId = 0; ClientId < MAX_CLIENTS; ++ClientId)
+				{
+					if(ClientId == LocalId || !GameClient()->m_Snap.m_aCharacters[ClientId].m_Active)
+						continue;
+					const CNetObj_Character &Prev = GameClient()->m_Snap.m_aCharacters[ClientId].m_Prev;
+					const CNetObj_Character &Cur = GameClient()->m_Snap.m_aCharacters[ClientId].m_Cur;
+					if(Cur.m_HookState != HOOK_FLYING)
+						continue;
+
+					const vec2 EnemyPos((float)Cur.m_X, (float)Cur.m_Y);
+					const vec2 HookPos((float)Cur.m_HookX, (float)Cur.m_HookY);
+					const vec2 PreviousHookPos((float)Prev.m_HookX, (float)Prev.m_HookY);
+					vec2 HookVelocity = Prev.m_HookState == HOOK_FLYING ? HookPos - PreviousHookPos : HookPos - EnemyPos;
+					if(length(HookVelocity) < 1.0f)
+						HookVelocity = HookPos - EnemyPos;
+					if(length(HookVelocity) < 1.0f)
+						continue;
+
+					const vec2 HookDirection = normalize(HookVelocity);
+					const vec2 ToLocal = LocalPos - HookPos;
+					const float Along = dot(ToLocal, HookDirection);
+					if(Along < -8.0f || Along > 260.0f || Along >= NearestAlong)
+						continue;
+
+					const float Side = HookDirection.x * ToLocal.y - HookDirection.y * ToLocal.x;
+				if(std::abs(Side) > CCharacterCore::PhysicalSize() + 14.0f)
+						continue;
+
+					vec2 CollisionPos, BeforeCollisionPos;
+					if(Collision()->IntersectLineTeleHook(HookPos, LocalPos, &CollisionPos, &BeforeCollisionPos) != 0 &&
+						distance(BeforeCollisionPos, LocalPos) > CCharacterCore::PhysicalSize())
+						continue;
+
+					NearestAlong = Along;
+					ThreatDirection = HookDirection;
+					ThreatSide = Side;
+					ThreatFound = true;
+				}
+				if(ThreatFound)
+				{
+					if(std::abs(ThreatDirection.y) > 0.30f)
+					{
+						const int DodgeDirection = std::abs(ThreatSide) < 1.0f ?
+							(ThreatDirection.y > 0.0f ? -1 : 1) :
+							(ThreatDirection.y * ThreatSide < 0.0f ? 1 : -1);
+						m_aInputData[Dummy].m_Direction = DodgeDirection;
+					}
+					else
+					{
+						m_aInputData[Dummy].m_Jump = 1;
+					}
+				}
+			}
+		}
+'@
+	$Controls = Replace-Once $Controls "ApplyS1ndromMovementAssist(Dummy);" ("ApplyS1ndromMovementAssist(Dummy);" + $NL + $AntiHookCode.TrimEnd()) "PvP AntiHook input assist"
 }
 
 # Draw a local predicted Tee path and a collision-limited grenade arc. These render only; neither changes input.
