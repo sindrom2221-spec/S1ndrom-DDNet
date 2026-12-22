@@ -176,7 +176,7 @@ Write-Host "[OK] Patched DoButton_MenuTab for global New Year theme."
 		Write-Host "[SKIP] Global New Year theme already present in menus.cpp."
 	}
 }
-# Copy festive DDNet data/ textures and configs if present (skip root-only files & archives)
+# Copy the complete festive DDNet data overlay, including nested texture folders.
 $DataSrc = Join-Path $PSScriptRoot "data"
 if(-not (Test-Path $DataSrc)) {
 	$DataSrc = Join-Path $Base "overlay/hz/data"
@@ -184,12 +184,20 @@ if(-not (Test-Path $DataSrc)) {
 $DataDst = Join-Path $Root "data"
 $SkipNames = @("config_directory.bat", "license.txt", "storage.cfg")
 if((Test-Path $DataSrc) -and (Test-Path $DataDst)) {
-	$DataFiles = Get-ChildItem -Path $DataSrc -File | Where-Object { $_.Extension -ne ".zip" -and ($SkipNames -notcontains $_.Name) }
-	foreach($F in $DataFiles) {
-		Copy-Item $F.FullName (Join-Path $DataDst $F.Name) -Force
+	$DataFiles = Get-ChildItem -Path $DataSrc -Recurse -File | Where-Object {
+		$_.Extension -ne ".zip" -and ($SkipNames -notcontains $_.Name)
 	}
-	Write-Host "[OK] Copied $($DataFiles.Count) festive DDNet data/ files into ddnet-source/data."
+	foreach($F in $DataFiles) {
+		$RelativePath = [IO.Path]::GetRelativePath($DataSrc, $F.FullName)
+		$Target = Join-Path $DataDst $RelativePath
+		$TargetDirectory = Split-Path -Parent $Target
+		if(-not (Test-Path $TargetDirectory)) {
+			New-Item -ItemType Directory -Path $TargetDirectory -Force | Out-Null
+		}
+		Copy-Item $F.FullName $Target -Force
+	}
+	Write-Host "Copied $($DataFiles.Count) festive DDNet data/ files recursively into ddnet-source/data."
 } else {
-	Write-Host "[SKIP] No overlay/hz/data folder found — unpack s1ndrom-ddnet-festive-pack.zip there to bundle festive textures."
+	Write-Host "[SKIP] No overlay/hz/data folder found — unpack the festive data pack there to bundle textures."
 }
 Write-Host "Applied New Year festive HZ theme v6 (cl_hz_festive + cl_hz_festive_global)."
