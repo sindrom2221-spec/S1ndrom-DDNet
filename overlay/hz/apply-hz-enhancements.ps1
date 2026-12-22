@@ -533,13 +533,23 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 							MinimumClearance = std::min(MinimumClearance, distance(SimulatedCore.m_Pos, aHookPaths[Hook].m_aPosition[0]));
 						for(int Tick = 1; Tick <= LookaheadTicks; ++Tick)
 						{
+							const vec2 PreviousPlayerPos = SimulatedCore.m_Pos;
 							SimulatedCore.Tick(true, false);
 							SimulatedCore.Move();
 							for(int Hook = 0; Hook < HookCount; ++Hook)
 							{
 								if(Tick > aHookPaths[Hook].m_LastTick)
 									continue;
-								const float Clearance = distance(SimulatedCore.m_Pos, aHookPaths[Hook].m_aPosition[Tick]);
+
+								// Check the relative movement segment, not only the two tick endpoints.
+								// This catches a fast hook that crosses the Tee between simulation ticks.
+								const vec2 RelativeStart = PreviousPlayerPos - aHookPaths[Hook].m_aPosition[Tick - 1];
+								const vec2 RelativeEnd = SimulatedCore.m_Pos - aHookPaths[Hook].m_aPosition[Tick];
+								const vec2 RelativeDelta = RelativeEnd - RelativeStart;
+								const float DeltaLengthSquared = dot(RelativeDelta, RelativeDelta);
+								const float SegmentProgress = DeltaLengthSquared > 0.0001f ?
+									std::clamp(-dot(RelativeStart, RelativeDelta) / DeltaLengthSquared, 0.0f, 1.0f) : 0.0f;
+								const float Clearance = length(RelativeStart + RelativeDelta * SegmentProgress);
 								MinimumClearance = std::min(MinimumClearance, Clearance);
 							}
 						}
@@ -587,7 +597,10 @@ if(-not $Controls.Contains("// S1ndrom PvP AntiHook")) {
 			}
 		}
 '@
-	$Controls = Replace-Once $Controls "ApplyS1ndromMovementAssist(Dummy);" ("ApplyS1ndromMovementAssist(Dummy);" + $NL + $AntiHookCode.TrimEnd()) "PvP AntiHook input assist"
+	# Run AntiHook at the final input stage, after keyboard, dummy-copy and stress-test input are composed.
+	# Earlier insertion points can be overwritten by later SnapInput processing.
+	$FinalInputAnchor = "// check if we need to send input"
+	$Controls = Replace-Once $Controls $FinalInputAnchor ($AntiHookCode.TrimEnd() + $NL + $NL + [char]9 + [char]9 + $FinalInputAnchor) "PvP AntiHook final input override"
 }
 
 # Draw a local predicted Tee path and a collision-limited grenade arc. These render only; neither changes input.
