@@ -278,7 +278,7 @@ void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char 
 		{
 			ClearCommandBinds(EMPTY_BIND_SLOT);
 			s_aBinds[Index] = EMPTY_BIND_SLOT;
-			if(!GameClient()->ConfigManager()->Save())
+			if(!ConfigManager()->Save())
 				GameClient()->Echo("Привязки очищены, но не удалось сохранить конфиг");
 			else
 				GameClient()->Echo("Привязка удалена");
@@ -296,7 +296,7 @@ void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char 
 			{
 				GameClient()->Echo("Ошибка: DDNet не сохранил привязку клавиши");
 			}
-			else if(!GameClient()->ConfigManager()->Save())
+			else if(!ConfigManager()->Save())
 			{
 				GameClient()->Echo("Привязка работает до закрытия игры, но не удалось сохранить конфиг");
 			}

@@ -20,7 +20,7 @@ test('native bind handler removes stale duplicates and saves assignments', () =>
   assert.match(bindScript, /auto ClearCommandBinds = \[&\]\(const CBindSlot &Keep\)/);
   assert.match(bindScript, /ClearCommandBinds\(EMPTY_BIND_SLOT\)/);
   assert.match(bindScript, /ClearCommandBinds\(Result\.m_Bind\)/);
-  assert.match(bindScript, /GameClient\(\)->ConfigManager\(\)->Save\(\)/);
+  assert.match(bindScript, /ConfigManager\(\)->Save\(\)/);
   assert.match(bindScript, /Привязка установлена и сохранена/);
 });
 
