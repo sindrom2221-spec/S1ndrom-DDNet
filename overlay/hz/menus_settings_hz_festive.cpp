@@ -2,6 +2,7 @@
  * Uses only verified native DDNet graphics/UI APIs (IGraphics, CUIRect, ColorRGBA, CUi).
  * Preserves 100% of overlay/hz/menus_settings_hz.cpp features, config vars and bind slots (0..31),
  * plus adds the Festive Theme tab right under Dummy (cl_hz_festive + cl_hz_festive_global).
+ * Native bind reader IDs 0..5 are reserved for the S1ndrom page; HZ uses 6..30.
  *
  * v7 highlights:
  * - Realistic spring-physics pine garland reacting to cursor movement (Ui()->MouseX()/MouseY())
