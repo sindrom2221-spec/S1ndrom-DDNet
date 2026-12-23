@@ -1,0 +1,54 @@
+name: Web quality checks
+
+on:
+  push:
+    branches: ["main", "codex/**"]
+    paths:
+      - "index.html"
+      - "package.json"
+      - "tsconfig.json"
+      - "vite.config.ts"
+      - "src/**"
+      - "tests/**"
+      - ".github/workflows/web-quality.yml"
+  pull_request:
+    paths:
+      - "index.html"
+      - "package.json"
+      - "tsconfig.json"
+      - "vite.config.ts"
+      - "src/**"
+      - "tests/**"
+      - ".github/workflows/web-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck-test-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Test config and binding utilities
+        run: npm test
+
+      - name: Type-check TypeScript
+        run: npm run lint
+
+      - name: Build web studio
+        run: npm run build

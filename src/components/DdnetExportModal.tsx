@@ -6,6 +6,7 @@ import {
   DDNET_FESTIVE_PS1,
   DDNET_WORKFLOW_SNIPPET,
 } from '../config/ddnetFestiveExport';
+import { downloadTextFile } from '../utils/download';
 
 type ExportTab = 'cpp' | 'ps1' | 'bat' | 'yml' | 'data';
 
@@ -176,13 +177,7 @@ export function DdnetExportModal({ onClose }: { onClose: () => void }) {
   };
 
   const handleDownload = (filename: string, content: string) => {
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(filename, content);
   };
 
   return (

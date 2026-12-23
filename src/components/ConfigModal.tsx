@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, Download, X } from 'lucide-react';
 import { KeyBindsMap, S1ndromConfig, generateAutoexecCfg } from '../config/s1ndromConfig';
+import { downloadTextFile } from '../utils/download';
 
 interface ConfigModalProps {
   config: S1ndromConfig;
@@ -23,13 +24,7 @@ export function ConfigModal({ config, binds, onClose }: ConfigModalProps) {
   };
 
   const handleDownload = () => {
-    const blob = new Blob([cfgText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 's1ndrom_autoexec.cfg';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile('s1ndrom_autoexec.cfg', cfgText);
   };
 
   return (
