@@ -13,7 +13,7 @@ test('every in-game HZ bind has a unique in-range native reader slot', () => {
   const indices = calls.map(([, index]) => Number(index));
   assert.ok(indices.every((index) => Number.isInteger(index) && index >= 6 && index <= 30));
   assert.deepEqual([...indices].sort((a, b) => a - b), Array.from({ length: 25 }, (_, i) => i + 6));
-  assert.match(hzInstaller, /menus_settings_hz_festive\\.cpp/);
+  assert.match(hzInstaller, /menus_settings_hz_festive[.]cpp/);
   assert.equal(new Set(indices).size, indices.length, 'HZ reader slots must not overlap');
   const commands = calls.map(([, , , command]) => command);
   assert.equal(new Set(commands).size, commands.length, 'each HZ row must own a unique command');
