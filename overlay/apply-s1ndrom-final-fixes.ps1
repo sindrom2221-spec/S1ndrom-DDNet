@@ -207,6 +207,7 @@ $ui = @'
 #include <base/color.h>
 #include <base/str.h>
 
+#include <engine/config.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
 
@@ -255,34 +256,62 @@ void CMenus::RenderSettingsS1ndromBind(CUIRect &MainView, int Index, const char 
 		&s_aBindReaders[Index], &s_aBindClear[Index], &Control, s_aBinds[Index], false);
 	if(!Result.m_Aborted && Result.m_Bind != s_aBinds[Index])
 	{
-		// Follow DDNet's native key-binding flow: remove this row's previous slot,
-		// then assign the captured key. This avoids stale command-wide cleanup.
-		const CBindSlot PreviousBind = s_aBinds[Index];
-		if(PreviousBind.m_Key != KEY_UNKNOWN || Result.m_Bind.m_Key == KEY_UNKNOWN)
-			GameClient()->m_Binds.Bind(PreviousBind.m_Key, "", false, PreviousBind.m_ModifierMask);
-		if(Result.m_Bind.m_Key != KEY_UNKNOWN)
-			GameClient()->m_Binds.Bind(Result.m_Bind.m_Key, pCommand, false, Result.m_Bind.m_ModifierMask);
-		s_aBinds[Index] = Result.m_Bind;
+		// One UI row represents one command binding. Remove every stale copy of
+		// this command (including leftovers from older S1ndrom/HZ slot layouts)
+		// before applying the new slot. Keep the newly selected slot if present.
+		auto ClearCommandBinds = [&](const CBindSlot &Keep) {
+			for(int Modifier = 0; Modifier < KeyModifier::COMBINATION_COUNT; ++Modifier)
+			{
+				for(int Key = KEY_FIRST; Key < KEY_LAST; ++Key)
+				{
+					const CBindSlot Candidate(Key, Modifier);
+					if(Candidate == Keep)
+						continue;
+					const char *pBoundCommand = GameClient()->m_Binds.Get(Candidate);
+					if(pBoundCommand[0] != '\0' && str_comp(pBoundCommand, pCommand) == 0)
+						GameClient()->m_Binds.Bind(Key, "", false, Modifier);
+				}
+			}
+		};
 
 		if(Result.m_Bind.m_Key == KEY_UNKNOWN)
 		{
-			GameClient()->Echo("Привязка удалена");
+			ClearCommandBinds(EMPTY_BIND_SLOT);
+			s_aBinds[Index] = EMPTY_BIND_SLOT;
+			if(!GameClient()->ConfigManager()->Save())
+				GameClient()->Echo("Привязки очищены, но не удалось сохранить конфиг");
+			else
+				GameClient()->Echo("Привязка удалена");
 		}
-		else
+		else if(Result.m_Bind.m_Key >= KEY_FIRST && Result.m_Bind.m_Key < KEY_LAST &&
+			Result.m_Bind.m_ModifierMask >= KeyModifier::NONE &&
+			Result.m_Bind.m_ModifierMask < KeyModifier::COMBINATION_COUNT)
 		{
+			ClearCommandBinds(Result.m_Bind);
+			GameClient()->m_Binds.Bind(Result.m_Bind.m_Key, pCommand, false, Result.m_Bind.m_ModifierMask);
+			s_aBinds[Index] = Result.m_Bind;
+
 			const char *pActualCommand = GameClient()->m_Binds.Get(Result.m_Bind);
 			if(str_comp(pActualCommand, pCommand) != 0)
 			{
 				GameClient()->Echo("Ошибка: DDNet не сохранил привязку клавиши");
+			}
+			else if(!GameClient()->ConfigManager()->Save())
+			{
+				GameClient()->Echo("Привязка работает до закрытия игры, но не удалось сохранить конфиг");
 			}
 			else
 			{
 				char aKeyName[64];
 				char aMessage[128];
 				GameClient()->m_Binds.GetKeyBindName(Result.m_Bind.m_Key, Result.m_Bind.m_ModifierMask, aKeyName, sizeof(aKeyName));
-				str_format(aMessage, sizeof(aMessage), "Привязка установлена: %s", aKeyName);
+				str_format(aMessage, sizeof(aMessage), "Привязка установлена и сохранена: %s", aKeyName);
 				GameClient()->Echo(aMessage);
 			}
+		}
+		else
+		{
+			GameClient()->Echo("Ошибка: DDNet вернул некорректную клавишу для привязки");
 		}
 	}
 	if(Index == 5 || Index == 11)

@@ -10,6 +10,7 @@ on:
       - "vite.config.ts"
       - "src/**"
       - "tests/**"
+      - "overlay/**"
       - ".github/workflows/web-quality.yml"
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - "vite.config.ts"
       - "src/**"
       - "tests/**"
+      - "overlay/**"
       - ".github/workflows/web-quality.yml"
   workflow_dispatch:
 
