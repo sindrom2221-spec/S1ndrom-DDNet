@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Clapperboard, PenSquare, Power, Settings, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { KeyBindsMap, S1ndromConfig } from '../config/s1ndromConfig';
+import { ddnetKeyNameFromCode, KeyBindsMap, S1ndromConfig } from '../config/s1ndromConfig';
 
 type PreviewMode = 'after' | 'compare' | 'before';
 type HzTabId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -839,7 +839,9 @@ function DdnetNativeBindRow({
         setListening(false);
         return;
       }
-      onBind(index, e.key.toLowerCase());
+      const keyName = ddnetKeyNameFromCode(e.code);
+      if (!keyName) return;
+      onBind(index, keyName);
       setListening(false);
     };
     window.addEventListener('keydown', onKey, true);

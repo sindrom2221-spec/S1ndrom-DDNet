@@ -7,6 +7,7 @@ import {
   loadConfig,
   saveBinds,
   saveConfig,
+  normalizeDdnetKeyName,
 } from './config/s1ndromConfig';
 import { DdnetTabButton } from './components/DdnetWidgets';
 import { MenusSettingsHz } from './components/MenusSettingsHz';
@@ -103,8 +104,18 @@ export default function App() {
   const handleBind = useCallback((index: number, key: string | null) => {
     setBinds((prev) => {
       const next = { ...prev };
-      if (key === null) delete next[index];
-      else next[index] = key;
+      if (key === null) {
+        delete next[index];
+      } else {
+        const safeKey = normalizeDdnetKeyName(key);
+        if (!safeKey) return prev;
+        for (const [existingIndex, existingKey] of Object.entries(next)) {
+          if (Number(existingIndex) !== index && existingKey === safeKey) {
+            delete next[Number(existingIndex)];
+          }
+        }
+        next[index] = safeKey;
+      }
       saveBinds(next);
       return next;
     });

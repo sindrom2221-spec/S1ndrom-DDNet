@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { S1NDROM_BINDS, hexToDdnetHsla } from '../config/s1ndromConfig';
+import { S1NDROM_BINDS, ddnetKeyNameFromCode, hexToDdnetHsla } from '../config/s1ndromConfig';
 
 interface SwitchRowProps {
   label: string;
@@ -116,7 +116,8 @@ export function BindRow({ bindIndex, currentKey, onBind }: BindRowProps) {
         setListening(false);
         return;
       }
-      const keyName = e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase();
+      const keyName = ddnetKeyNameFromCode(e.code);
+      if (!keyName) return;
       onBind(bindIndex, keyName);
       setListening(false);
     };

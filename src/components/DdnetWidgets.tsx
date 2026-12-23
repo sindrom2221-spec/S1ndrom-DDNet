@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { S1NDROM_BINDS } from '../config/s1ndromConfig';
+import { S1NDROM_BINDS, ddnetKeyNameFromCode } from '../config/s1ndromConfig';
 
 /** DDNet DoButton_MenuTab dressed in festive New Year glass, shimmer & warm glow */
 export function DdnetTabButton({
@@ -32,6 +32,7 @@ export function DdnetTabButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       style={style}
       className={`festive-btn flex items-center justify-center whitespace-nowrap border px-2 font-medium select-none cursor-pointer ${radiusClass} ${
         active
@@ -60,6 +61,8 @@ export function DdnetCheckBox({
     <button
       type="button"
       onClick={() => onChange(!checked)}
+      role="checkbox"
+      aria-checked={checked}
       style={{ height }}
       className="festive-btn group flex w-full items-center gap-[8px] rounded-[5px] border border-transparent px-1.5 text-left text-[13px] text-[#edf6ff] cursor-pointer select-none hover:border-[#ffd56b]/25 hover:bg-white/[0.06]"
     >
@@ -129,6 +132,8 @@ export function DdnetScrollbarOption({
         />
         <input
           type="range"
+          aria-label={label || 'DDNet setting'}
+          aria-valuetext={`${value}${unit}`}
           min={min}
           max={max}
           value={value}
@@ -167,7 +172,9 @@ export function DdnetBindRow({
         setListening(false);
         return;
       }
-      onBind(index, e.key.toLowerCase());
+      const keyName = ddnetKeyNameFromCode(e.code);
+      if (!keyName) return;
+      onBind(index, keyName);
       setListening(false);
     };
     window.addEventListener('keydown', onKey, true);

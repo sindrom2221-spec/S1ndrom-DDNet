@@ -230,13 +230,134 @@ export const DEFAULT_BINDS: KeyBindsMap = {
 const STORAGE_CONFIG_KEY = 's1ndrom_ddnet_config_v1';
 const STORAGE_BINDS_KEY = 's1ndrom_ddnet_binds_v1';
 
+type NumericConfigKey = {
+  [K in keyof S1ndromConfig]: S1ndromConfig[K] extends number ? K : never;
+}[keyof S1ndromConfig];
+
+const CONFIG_NUMBER_RANGES: Partial<Record<NumericConfigKey, readonly [number, number]>> = {
+  cl_hook_aim_fov: [5, 180],
+  cl_hz_avoid_lookahead: [1, 20],
+  cl_s1ndrom_dummy_hammer_interval: [1, 25],
+  cl_hz_festive_palette: [0, 3],
+  cl_hz_festive_intensity: [30, 100],
+  cl_s1ndrom_visual_outline_opacity: [0, 100],
+  cl_s1ndrom_visual_outline_thickness: [1, 12],
+  cl_s1ndrom_visual_halo_opacity: [0, 100],
+  cl_s1ndrom_visual_halo_thickness: [1, 12],
+  cl_s1ndrom_visual_tracer_opacity: [0, 100],
+  cl_s1ndrom_visual_tracer_thickness: [1, 12],
+  cl_s1ndrom_visual_freeze_lightning_intensity: [10, 100],
+  cl_s1ndrom_visual_freeze_lightning_duration: [150, 1200],
+  cl_s1ndrom_hook_fx_style: [0, 2],
+  cl_s1ndrom_hook_fx_thickness: [1, 12],
+  cl_s1ndrom_hook_fx_opacity: [10, 100],
+  cl_aim_practice_smooth: [0, 100],
+  cl_aim_practice_fov: [30, 500],
+  cl_aim_practice_target_priority: [0, 1],
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Restore known config values only; clamp ranges and reject malformed persisted data. */
+export function sanitizeConfig(input: unknown): S1ndromConfig {
+  const source = isRecord(input) ? input : {};
+  const result = { ...DEFAULT_CONFIG };
+  const target = result as unknown as Record<string, unknown>;
+
+  for (const key of Object.keys(DEFAULT_CONFIG) as Array<keyof S1ndromConfig>) {
+    const value = source[key];
+    const fallback = DEFAULT_CONFIG[key];
+
+    if (typeof fallback === 'boolean') {
+      target[key] = key === 'cl_hz_test_mode'
+        ? false
+        : typeof value === 'boolean' ? value : fallback;
+    } else if (typeof fallback === 'number') {
+      const [min, max] = CONFIG_NUMBER_RANGES[key as NumericConfigKey] ?? [-Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
+      const candidate = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+      target[key] = Math.round(Math.max(min, Math.min(max, candidate)));
+    } else {
+      target[key] = typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+        ? value.toLowerCase()
+        : fallback;
+    }
+  }
+
+  result.cl_hz_test_mode = false;
+  return result;
+}
+
+const DDNET_KEY_NAMES = new Set<string>([
+  ...'abcdefghijklmnopqrstuvwxyz0123456789',
+  ...Array.from({ length: 24 }, (_, i) => `f${i + 1}`),
+  'return', 'escape', 'backspace', 'tab', 'space', 'minus', 'equals',
+  'leftbracket', 'rightbracket', 'backslash', 'nonushash', 'semicolon',
+  'apostrophe', 'grave', 'comma', 'period', 'slash', 'capslock',
+  'printscreen', 'scrolllock', 'pause', 'insert', 'home', 'pageup',
+  'delete', 'end', 'pagedown', 'right', 'left', 'down', 'up',
+  'numlockclear', 'kp_divide', 'kp_multiply', 'kp_minus', 'kp_plus',
+  'kp_enter', 'kp_1', 'kp_2', 'kp_3', 'kp_4', 'kp_5', 'kp_6', 'kp_7',
+  'kp_8', 'kp_9', 'kp_0', 'kp_period', 'kp_equals', 'lctrl', 'lshift',
+  'lalt', 'lgui', 'rctrl', 'rshift', 'ralt', 'rgui', 'menu',
+]);
+
+/** Convert old browser key strings into the names accepted by DDNet's bind command. */
+export function normalizeDdnetKeyName(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  if (input === ' ') return 'space';
+  const raw = input.trim().toLowerCase();
+  const aliases: Record<string, string> = {
+    arrowleft: 'left', arrowright: 'right', arrowup: 'up', arrowdown: 'down',
+    enter: 'return', esc: 'escape',
+  };
+  const normalized = aliases[raw] ?? raw;
+  return DDNET_KEY_NAMES.has(normalized) ? normalized : null;
+}
+
+/** Map physical browser KeyboardEvent.code values to DDNet's stable key names. */
+export function ddnetKeyNameFromCode(code: string): string | null {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code.toLowerCase();
+  if (/^Numpad[0-9]$/.test(code)) return `kp_${code.slice(6)}`;
+
+  const codeNames: Record<string, string> = {
+    Enter: 'return', Escape: 'escape', Backspace: 'backspace', Tab: 'tab', Space: 'space',
+    Minus: 'minus', Equal: 'equals', BracketLeft: 'leftbracket', BracketRight: 'rightbracket',
+    Backslash: 'backslash', IntlBackslash: 'nonusbackslash', Semicolon: 'semicolon',
+    Quote: 'apostrophe', Backquote: 'grave', Comma: 'comma', Period: 'period', Slash: 'slash',
+    CapsLock: 'capslock', PrintScreen: 'printscreen', ScrollLock: 'scrolllock', Pause: 'pause',
+    Insert: 'insert', Home: 'home', PageUp: 'pageup', Delete: 'delete', End: 'end',
+    PageDown: 'pagedown', ArrowRight: 'right', ArrowLeft: 'left', ArrowDown: 'down',
+    ArrowUp: 'up', NumLock: 'numlockclear', NumpadDivide: 'kp_divide',
+    NumpadMultiply: 'kp_multiply', NumpadSubtract: 'kp_minus', NumpadAdd: 'kp_plus',
+    NumpadEnter: 'kp_enter', NumpadDecimal: 'kp_period', NumpadEqual: 'kp_equals',
+    ShiftLeft: 'lshift', ControlLeft: 'lctrl', AltLeft: 'lalt', MetaLeft: 'lgui',
+    ShiftRight: 'rshift', ControlRight: 'rctrl', AltRight: 'ralt', MetaRight: 'rgui',
+    ContextMenu: 'menu',
+  };
+  const keyName = codeNames[code] ?? null;
+  return keyName && DDNET_KEY_NAMES.has(keyName) ? keyName : null;
+}
+
+/** Keep only supported S1ndrom bind slots and valid, unique DDNet key names. */
+export function sanitizeBinds(input: unknown): KeyBindsMap {
+  if (!isRecord(input)) return {};
+  const result: KeyBindsMap = {};
+  for (const def of S1NDROM_BINDS) {
+    const key = normalizeDdnetKeyName(input[String(def.index)]);
+    if (key && !Object.values(result).includes(key)) result[def.index] = key;
+  }
+  return result;
+}
+
 export function loadConfig(): S1ndromConfig {
   try {
     const raw = localStorage.getItem(STORAGE_CONFIG_KEY);
     if (!raw) return { ...DEFAULT_CONFIG };
-    const parsed = JSON.parse(raw) as Partial<S1ndromConfig>;
-    // Match DDNet repo behavior: cl_hz_test_mode always resets on reload
-    return { ...DEFAULT_CONFIG, ...parsed, cl_hz_test_mode: false };
+    return sanitizeConfig(JSON.parse(raw));
   } catch {
     return { ...DEFAULT_CONFIG };
   }
@@ -244,10 +365,9 @@ export function loadConfig(): S1ndromConfig {
 
 export function saveConfig(cfg: S1ndromConfig): void {
   try {
-    const toSave = { ...cfg, cl_hz_test_mode: false };
-    localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(toSave));
+    localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(sanitizeConfig(cfg)));
   } catch {
-    // ignore storage errors
+    // Storage may be disabled or full; keep the in-memory settings usable.
   }
 }
 
@@ -255,7 +375,8 @@ export function loadBinds(): KeyBindsMap {
   try {
     const raw = localStorage.getItem(STORAGE_BINDS_KEY);
     if (!raw) return { ...DEFAULT_BINDS };
-    return { ...DEFAULT_BINDS, ...(JSON.parse(raw) as KeyBindsMap) };
+    // A saved partial map is authoritative: missing keys mean the user cleared them.
+    return sanitizeBinds(JSON.parse(raw));
   } catch {
     return { ...DEFAULT_BINDS };
   }
@@ -263,15 +384,15 @@ export function loadBinds(): KeyBindsMap {
 
 export function saveBinds(binds: KeyBindsMap): void {
   try {
-    localStorage.setItem(STORAGE_BINDS_KEY, JSON.stringify(binds));
+    localStorage.setItem(STORAGE_BINDS_KEY, JSON.stringify(sanitizeBinds(binds)));
   } catch {
-    // ignore storage errors
+    // Storage may be disabled or full; keep the in-memory binds usable.
   }
 }
 
 /** Convert #rrggbb hex color into DDNet packed HSLA integer (24-bit H<<16 | S<<8 | L). */
 export function hexToDdnetHsla(hex: string): number {
-  const clean = hex.replace('#', '');
+  const clean = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : '000000';
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
   const b = parseInt(clean.slice(4, 6), 16) / 255;
@@ -306,99 +427,113 @@ export function hexToDdnetHsla(hex: string): number {
 }
 
 export function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace('#', '');
-  const r = parseInt(clean.slice(0, 2), 16) || 0;
-  const g = parseInt(clean.slice(2, 4), 16) || 0;
-  const b = parseInt(clean.slice(4, 6), 16) || 0;
-  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
+  const clean = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : '000000';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const safeAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1;
+  return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`;
 }
 
 export function generateAutoexecCfg(cfg: S1ndromConfig, binds: KeyBindsMap): string {
+  const safeConfig = sanitizeConfig(cfg);
+  const safeBinds = sanitizeBinds(binds);
   const b = (v: boolean) => (v ? 1 : 0);
   const lines: string[] = [
     '# S1ndrom DDNet 20.3 Configuration (exported from S1ndrom DDNet Studio)',
     '# Note: cl_hz_test_mode is session-only and intentionally omitted from persistent save.',
     '',
     '# HZ Aim & Movement',
-    `cl_hook_aim ${b(cfg.cl_hook_aim)}`,
-    `cl_hook_aim_show_fov ${b(cfg.cl_hook_aim_show_fov)}`,
-    `cl_hook_aim_fov ${cfg.cl_hook_aim_fov}`,
-    `cl_avoid_freeze ${b(cfg.cl_avoid_freeze)}`,
-    `cl_hz_avoid_lookahead ${cfg.cl_hz_avoid_lookahead}`,
-    `cl_pixel_walk ${b(cfg.cl_pixel_walk)}`,
-    `cl_auto_aled ${b(cfg.cl_auto_aled)}`,
-    `cl_s1ndrom_dummy_hammer_interval ${cfg.cl_s1ndrom_dummy_hammer_interval}`,
-    `cl_hz_trajectory ${b(cfg.cl_hz_trajectory)}`,
-    `cl_hz_grenade_trajectory ${b(cfg.cl_hz_grenade_trajectory)}`,
+    `cl_hook_aim ${b(safeConfig.cl_hook_aim)}`,
+    `cl_hook_aim_show_fov ${b(safeConfig.cl_hook_aim_show_fov)}`,
+    `cl_hook_aim_fov ${safeConfig.cl_hook_aim_fov}`,
+    `cl_avoid_freeze ${b(safeConfig.cl_avoid_freeze)}`,
+    `cl_hz_avoid_lookahead ${safeConfig.cl_hz_avoid_lookahead}`,
+    `cl_pixel_walk ${b(safeConfig.cl_pixel_walk)}`,
+    `cl_auto_aled ${b(safeConfig.cl_auto_aled)}`,
+    `cl_s1ndrom_dummy_hammer_interval ${safeConfig.cl_s1ndrom_dummy_hammer_interval}`,
+    `cl_hz_trajectory ${b(safeConfig.cl_hz_trajectory)}`,
+    `cl_hz_grenade_trajectory ${b(safeConfig.cl_hz_grenade_trajectory)}`,
     '',
     '# HZ Global New Year Theme',
-    `cl_hz_festive ${b(cfg.cl_hz_festive)}`,
-    `cl_hz_festive_global ${b(cfg.cl_hz_festive_global)}`,
-    `cl_hz_festive_palette ${cfg.cl_hz_festive_palette}`,
-    `cl_hz_festive_snow ${b(cfg.cl_hz_festive_snow)}`,
-    `cl_hz_festive_topbar ${b(cfg.cl_hz_festive_topbar)}`,
-    `cl_hz_festive_glow ${b(cfg.cl_hz_festive_glow)}`,
-    `cl_hz_festive_intensity ${cfg.cl_hz_festive_intensity}`,
+    `cl_hz_festive ${b(safeConfig.cl_hz_festive)}`,
+    `cl_hz_festive_global ${b(safeConfig.cl_hz_festive_global)}`,
+    `cl_hz_festive_palette ${safeConfig.cl_hz_festive_palette}`,
+    `cl_hz_festive_snow ${b(safeConfig.cl_hz_festive_snow)}`,
+    `cl_hz_festive_topbar ${b(safeConfig.cl_hz_festive_topbar)}`,
+    `cl_hz_festive_glow ${b(safeConfig.cl_hz_festive_glow)}`,
+    `cl_hz_festive_intensity ${safeConfig.cl_hz_festive_intensity}`,
     '',
     '# Visuals — Outline / Halo / Tracers',
-    `cl_s1ndrom_visual_outline ${b(cfg.cl_s1ndrom_visual_outline)}`,
-    `cl_s1ndrom_visual_outline_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_outline_color)}`,
-    `cl_s1ndrom_visual_outline_opacity ${cfg.cl_s1ndrom_visual_outline_opacity}`,
-    `cl_s1ndrom_visual_outline_thickness ${cfg.cl_s1ndrom_visual_outline_thickness}`,
-    `cl_s1ndrom_visual_halo ${b(cfg.cl_s1ndrom_visual_halo)}`,
-    `cl_s1ndrom_visual_halo_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_halo_color)}`,
-    `cl_s1ndrom_visual_halo_opacity ${cfg.cl_s1ndrom_visual_halo_opacity}`,
-    `cl_s1ndrom_visual_halo_thickness ${cfg.cl_s1ndrom_visual_halo_thickness}`,
-    `cl_s1ndrom_visual_tracers ${b(cfg.cl_s1ndrom_visual_tracers)}`,
-    `cl_s1ndrom_visual_tracer_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_tracer_color)}`,
-    `cl_s1ndrom_visual_tracer_opacity ${cfg.cl_s1ndrom_visual_tracer_opacity}`,
-    `cl_s1ndrom_visual_tracer_thickness ${cfg.cl_s1ndrom_visual_tracer_thickness}`,
+    `cl_s1ndrom_visual_outline ${b(safeConfig.cl_s1ndrom_visual_outline)}`,
+    `cl_s1ndrom_visual_outline_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_outline_color)}`,
+    `cl_s1ndrom_visual_outline_opacity ${safeConfig.cl_s1ndrom_visual_outline_opacity}`,
+    `cl_s1ndrom_visual_outline_thickness ${safeConfig.cl_s1ndrom_visual_outline_thickness}`,
+    `cl_s1ndrom_visual_halo ${b(safeConfig.cl_s1ndrom_visual_halo)}`,
+    `cl_s1ndrom_visual_halo_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_halo_color)}`,
+    `cl_s1ndrom_visual_halo_opacity ${safeConfig.cl_s1ndrom_visual_halo_opacity}`,
+    `cl_s1ndrom_visual_halo_thickness ${safeConfig.cl_s1ndrom_visual_halo_thickness}`,
+    `cl_s1ndrom_visual_tracers ${b(safeConfig.cl_s1ndrom_visual_tracers)}`,
+    `cl_s1ndrom_visual_tracer_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_tracer_color)}`,
+    `cl_s1ndrom_visual_tracer_opacity ${safeConfig.cl_s1ndrom_visual_tracer_opacity}`,
+    `cl_s1ndrom_visual_tracer_thickness ${safeConfig.cl_s1ndrom_visual_tracer_thickness}`,
     '',
     '# Visuals — Player Category Colors',
-    `cl_s1ndrom_visual_highlight_dummy ${b(cfg.cl_s1ndrom_visual_highlight_dummy)}`,
-    `cl_s1ndrom_visual_dummy_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_dummy_color)}`,
-    `cl_s1ndrom_visual_highlight_friends ${b(cfg.cl_s1ndrom_visual_highlight_friends)}`,
-    `cl_s1ndrom_visual_friends_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_friends_color)}`,
-    `cl_s1ndrom_visual_highlight_foes ${b(cfg.cl_s1ndrom_visual_highlight_foes)}`,
-    `cl_s1ndrom_visual_foes_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_foes_color)}`,
+    `cl_s1ndrom_visual_highlight_dummy ${b(safeConfig.cl_s1ndrom_visual_highlight_dummy)}`,
+    `cl_s1ndrom_visual_dummy_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_dummy_color)}`,
+    `cl_s1ndrom_visual_highlight_friends ${b(safeConfig.cl_s1ndrom_visual_highlight_friends)}`,
+    `cl_s1ndrom_visual_friends_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_friends_color)}`,
+    `cl_s1ndrom_visual_highlight_foes ${b(safeConfig.cl_s1ndrom_visual_highlight_foes)}`,
+    `cl_s1ndrom_visual_foes_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_foes_color)}`,
     '',
     '# Visuals — Map Tile Edge Stripes',
-    `cl_s1ndrom_visual_freeze_tiles ${b(cfg.cl_s1ndrom_visual_freeze_tiles)}`,
-    `cl_s1ndrom_visual_freeze_tiles_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_freeze_tiles_color)}`,
-    `cl_s1ndrom_visual_deep_freeze_tiles ${b(cfg.cl_s1ndrom_visual_deep_freeze_tiles)}`,
-    `cl_s1ndrom_visual_deep_freeze_tiles_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_deep_freeze_tiles_color)}`,
-    `cl_s1ndrom_visual_teleport_tiles ${b(cfg.cl_s1ndrom_visual_teleport_tiles)}`,
-    `cl_s1ndrom_visual_teleport_tiles_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_teleport_tiles_color)}`,
+    `cl_s1ndrom_visual_freeze_tiles ${b(safeConfig.cl_s1ndrom_visual_freeze_tiles)}`,
+    `cl_s1ndrom_visual_freeze_tiles_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_freeze_tiles_color)}`,
+    `cl_s1ndrom_visual_deep_freeze_tiles ${b(safeConfig.cl_s1ndrom_visual_deep_freeze_tiles)}`,
+    `cl_s1ndrom_visual_deep_freeze_tiles_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_deep_freeze_tiles_color)}`,
+    `cl_s1ndrom_visual_teleport_tiles ${b(safeConfig.cl_s1ndrom_visual_teleport_tiles)}`,
+    `cl_s1ndrom_visual_teleport_tiles_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_teleport_tiles_color)}`,
     '',
     '# Visuals — Freeze FX',
-    `cl_s1ndrom_visual_freeze_lightning ${b(cfg.cl_s1ndrom_visual_freeze_lightning)}`,
-    `cl_s1ndrom_visual_freeze_lightning_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_freeze_lightning_color)}`,
-    `cl_s1ndrom_visual_freeze_lightning_intensity ${cfg.cl_s1ndrom_visual_freeze_lightning_intensity}`,
-    `cl_s1ndrom_visual_freeze_lightning_duration ${cfg.cl_s1ndrom_visual_freeze_lightning_duration}`,
-    `cl_s1ndrom_visual_freeze_shards ${b(cfg.cl_s1ndrom_visual_freeze_shards)}`,
-    `cl_s1ndrom_visual_freeze_shards_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_freeze_shards_color)}`,
-    `cl_s1ndrom_visual_freeze_cracks ${b(cfg.cl_s1ndrom_visual_freeze_cracks)}`,
-    `cl_s1ndrom_visual_freeze_cracks_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_freeze_cracks_color)}`,
-    `cl_s1ndrom_visual_freeze_aura ${b(cfg.cl_s1ndrom_visual_freeze_aura)}`,
-    `cl_s1ndrom_visual_freeze_aura_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_freeze_aura_color)}`,
-    `cl_s1ndrom_visual_freeze_shell ${b(cfg.cl_s1ndrom_visual_freeze_shell)}`,
-    `cl_s1ndrom_visual_freeze_shell_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_freeze_shell_color)}`,
-    `cl_s1ndrom_visual_freeze_wave ${b(cfg.cl_s1ndrom_visual_freeze_wave)}`,
-    `cl_s1ndrom_visual_freeze_wave_color ${hexToDdnetHsla(cfg.cl_s1ndrom_visual_freeze_wave_color)}`,
+    `cl_s1ndrom_visual_freeze_lightning ${b(safeConfig.cl_s1ndrom_visual_freeze_lightning)}`,
+    `cl_s1ndrom_visual_freeze_lightning_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_freeze_lightning_color)}`,
+    `cl_s1ndrom_visual_freeze_lightning_intensity ${safeConfig.cl_s1ndrom_visual_freeze_lightning_intensity}`,
+    `cl_s1ndrom_visual_freeze_lightning_duration ${safeConfig.cl_s1ndrom_visual_freeze_lightning_duration}`,
+    `cl_s1ndrom_visual_freeze_shards ${b(safeConfig.cl_s1ndrom_visual_freeze_shards)}`,
+    `cl_s1ndrom_visual_freeze_shards_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_freeze_shards_color)}`,
+    `cl_s1ndrom_visual_freeze_cracks ${b(safeConfig.cl_s1ndrom_visual_freeze_cracks)}`,
+    `cl_s1ndrom_visual_freeze_cracks_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_freeze_cracks_color)}`,
+    `cl_s1ndrom_visual_freeze_aura ${b(safeConfig.cl_s1ndrom_visual_freeze_aura)}`,
+    `cl_s1ndrom_visual_freeze_aura_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_freeze_aura_color)}`,
+    `cl_s1ndrom_visual_freeze_shell ${b(safeConfig.cl_s1ndrom_visual_freeze_shell)}`,
+    `cl_s1ndrom_visual_freeze_shell_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_freeze_shell_color)}`,
+    `cl_s1ndrom_visual_freeze_wave ${b(safeConfig.cl_s1ndrom_visual_freeze_wave)}`,
+    `cl_s1ndrom_visual_freeze_wave_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_visual_freeze_wave_color)}`,
     '',
     '# Visuals — Hook FX',
-    `cl_s1ndrom_hook_fx_style ${cfg.cl_s1ndrom_hook_fx_style}`,
-    `cl_s1ndrom_hook_fx_color ${hexToDdnetHsla(cfg.cl_s1ndrom_hook_fx_color)}`,
-    `cl_s1ndrom_hook_fx_thickness ${cfg.cl_s1ndrom_hook_fx_thickness}`,
-    `cl_s1ndrom_hook_fx_opacity ${cfg.cl_s1ndrom_hook_fx_opacity}`,
+    `cl_s1ndrom_hook_fx_style ${safeConfig.cl_s1ndrom_hook_fx_style}`,
+    `cl_s1ndrom_hook_fx_color ${hexToDdnetHsla(safeConfig.cl_s1ndrom_hook_fx_color)}`,
+    `cl_s1ndrom_hook_fx_thickness ${safeConfig.cl_s1ndrom_hook_fx_thickness}`,
+    `cl_s1ndrom_hook_fx_opacity ${safeConfig.cl_s1ndrom_hook_fx_opacity}`,
+    '',
+    '# DDNet Aim local practice settings',
+    `cl_aim_practice_enabled ${b(safeConfig.cl_aim_practice_enabled)}`,
+    `cl_aim_practice_bots ${b(safeConfig.cl_aim_practice_bots)}`,
+    `cl_aim_practice_smooth ${safeConfig.cl_aim_practice_smooth}`,
+    `cl_aim_practice_fov ${safeConfig.cl_aim_practice_fov}`,
+    `cl_aim_practice_target_priority ${safeConfig.cl_aim_practice_target_priority}`,
+    `cl_aim_practice_target_lock ${b(safeConfig.cl_aim_practice_target_lock)}`,
+    `cl_aim_practice_show_fov ${b(safeConfig.cl_aim_practice_show_fov)}`,
+    `cl_aim_practice_show_target ${b(safeConfig.cl_aim_practice_show_target)}`,
+    `cl_aim_practice_crosshair ${b(safeConfig.cl_aim_practice_crosshair)}`,
     '',
     '# Keybinds',
   ];
 
   for (const def of S1NDROM_BINDS) {
-    const key = binds[def.index];
+    const key = safeBinds[def.index];
     if (key) {
-      lines.push(`bind ${key.toLowerCase()} "${def.command}"`);
+      lines.push(`bind ${key} "${def.command}"`);
     }
   }
 
