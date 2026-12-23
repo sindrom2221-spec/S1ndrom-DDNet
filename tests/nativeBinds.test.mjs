@@ -15,7 +15,7 @@ test('every in-game HZ bind has a unique in-range native reader slot', () => {
   assert.ok(indices.every((index) => Number.isInteger(index) && index >= 6 && index <= 30));
   assert.deepEqual([...indices].sort((a, b) => a - b), Array.from({ length: 25 }, (_, i) => i + 6));
   assert.match(hzInstaller, /menus_settings_hz_festive[.]cpp/);
-  const baseMenuCalls = [...hzBaseMenu.matchAll(/\\bBind\\((\\d+),\\s*"([^"]+)",\\s*"([^"]+)"\\);/g)];
+  const baseMenuCalls = [...hzBaseMenu.matchAll(/\bBind\((\d+),\s*"([^"]+)",\s*"([^"]+)"\);/g)];
   const festiveMapping = new Map(calls.map(([, index, , command]) => [command, Number(index)]));
   const baseMapping = new Map(baseMenuCalls.map(([, index, , command]) => [command, Number(index)]));
   assert.deepEqual(festiveMapping, baseMapping, 'festive and standard HZ menus must use identical bind slots');
