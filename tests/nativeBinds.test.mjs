@@ -15,6 +15,10 @@ test('every in-game HZ bind has a unique in-range native reader slot', () => {
   assert.deepEqual([...indices].sort((a, b) => a - b), Array.from({ length: 25 }, (_, i) => i + 6));
   assert.match(hzInstaller, /menus_settings_hz_festive[.]cpp/);
   assert.equal(new Set(indices).size, indices.length, 'HZ reader slots must not overlap');
+  const baseCalls = [...bindScript.matchAll(/DrawBind\\((\\d+),\\s*"[^"]+",\\s*"([^"]+)"\\);/g)];
+  const baseIndices = baseCalls.map(([, index]) => Number(index));
+  assert.equal(baseCalls.length, 6, 'expected six S1ndrom main-menu bind rows');
+  assert.ok(baseIndices.every((index) => !indices.includes(index)), 'main-menu and HZ reader slots must not collide');
   const commands = calls.map(([, , , command]) => command);
   assert.equal(new Set(commands).size, commands.length, 'each HZ row must own a unique command');
 });
