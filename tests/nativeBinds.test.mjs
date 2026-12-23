@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const hzMenu = readFileSync(new URL('../overlay/hz/menus_settings_hz_festive.cpp', import.meta.url), 'utf8');
+const hzBaseMenu = readFileSync(new URL('../overlay/hz/menus_settings_hz.cpp', import.meta.url), 'utf8');
 const hzInstaller = readFileSync(new URL('../overlay/hz/apply-hz-festive.ps1', import.meta.url), 'utf8');
 const bindScript = readFileSync(new URL('../overlay/apply-s1ndrom-final-fixes.ps1', import.meta.url), 'utf8');
 const studioConfig = readFileSync(new URL('../src/config/s1ndromConfig.ts', import.meta.url), 'utf8');
@@ -14,6 +15,10 @@ test('every in-game HZ bind has a unique in-range native reader slot', () => {
   assert.ok(indices.every((index) => Number.isInteger(index) && index >= 6 && index <= 30));
   assert.deepEqual([...indices].sort((a, b) => a - b), Array.from({ length: 25 }, (_, i) => i + 6));
   assert.match(hzInstaller, /menus_settings_hz_festive[.]cpp/);
+  const baseMenuCalls = [...hzBaseMenu.matchAll(/\\bBind\\((\\d+),\\s*"([^"]+)",\\s*"([^"]+)"\\);/g)];
+  const festiveMapping = new Map(calls.map(([, index, , command]) => [command, Number(index)]));
+  const baseMapping = new Map(baseMenuCalls.map(([, index, , command]) => [command, Number(index)]));
+  assert.deepEqual(festiveMapping, baseMapping, 'festive and standard HZ menus must use identical bind slots');
   assert.equal(new Set(indices).size, indices.length, 'HZ reader slots must not overlap');
   const baseCalls = [...bindScript.matchAll(/DrawBind\((\d+),\s*"[^"]+",\s*"([^"]+)"\);/g)];
   const baseIndices = baseCalls.map(([, index]) => Number(index));
